@@ -262,18 +262,29 @@ def check_tls(profile: Profile, store: ProfileStore, context=None,
     an odd build) has changed it into a tell.
     """
     def run(ctx):
-        page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        return _read_tls(page)
+        # A page from another probe can have its own request routes.
+        try:
+            page = ctx.new_page()
+        except Exception:
+            return {"error": "TLS diagnostic tab could not open"}
+        try:
+            return _read_tls(page)
+        finally:
+            try:
+                page.close()
+            except Exception:
+                pass
 
     info = run(context) if context is not None else None
     if info is None and context is None:
         with session(profile, store, engine) as ctx:
             info = run(ctx)
 
-    if not info:
-        return {"ok": False, "error": "no TLS echo service answered",
+    if not info or info.get("error"):
+        error = (info or {}).get("error")
+        return {"ok": False, "error": error or "no TLS echo service answered",
                 "checks": [_check("TLS fingerprint readable", False,
-                                  "tls.peet.ws / browserleaks unreachable")]}
+                                  error or "tls.peet.ws / browserleaks unreachable")]}
 
     ja4 = info.get("ja4") or ""
     checks = [_check("TLS handshake reaches a real endpoint", True,
