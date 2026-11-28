@@ -231,6 +231,31 @@ def _parse_startup_urls(raw) -> list[str]:
     return urls
 
 
+def _require_known_mac_hardware(profile: dict, previous: Optional[dict] = None) -> None:
+    fields = ("os", "webglRenderer", "cores", "memory")
+    if previous is not None and all(profile.get(key) == previous.get(key) for key in fields):
+        return
+    if OS_TO_ENGINE.get(profile.get("os")) != "macos":
+        return
+    _, renderer = _engine_webgl("macos", profile.get("webglRenderer", ""))
+    hardware = devices.mac_hardware(renderer)
+    if not hardware:
+        return
+    cores, memory = hardware
+    try:
+        supplied_cores = profile.get("cores", 8)
+        supplied_memory = profile.get("memory", 16)
+        if (int(supplied_cores) == float(supplied_cores) == cores
+                and int(supplied_memory) == float(supplied_memory) in memory):
+            return
+    except (TypeError, ValueError, OverflowError):
+        pass
+    from fastapi import HTTPException
+
+    raise HTTPException(400, f"Selected Mac chip requires {cores} CPU cores and "
+                             f"one of {', '.join(map(str, memory))} GB RAM")
+
+
 def to_engine_profile(d: dict) -> Profile:
     """Convert a stored dashboard profile dict into an engine :class:`Profile`."""
     os_key = OS_TO_ENGINE.get(d.get("os", "Windows"), "windows")
@@ -727,6 +752,7 @@ def create_app(data_dir: Optional[str] = None, start_scheduler: bool = True, *,
     @app.post("/api/profiles")
     def create_profile(profile: dict):
         profile.pop("_new", None)
+        _require_known_mac_hardware(profile)
         if not profile.get("engine"):
             profile["engine"] = engine_store.get_default_engine()
         # A profile posted by a script or an importer may carry only a few
@@ -750,6 +776,7 @@ def create_app(data_dir: Optional[str] = None, start_scheduler: bool = True, *,
         if not profile.get("seed") and stored.get("seed"):
             profile["seed"] = stored["seed"]
         profile.pop("_new", None)
+        _require_known_mac_hardware(profile, stored)
         _remember_engine(profile)
         return decorate(dash.save(profile))
 
@@ -1163,6 +1190,8 @@ def create_app(data_dir: Optional[str] = None, start_scheduler: bool = True, *,
         The dashboard generates coherent profiles client-side and posts them in
         chunks; this just persists them, assigning each a fresh unique id."""
         incoming = body.get("profiles") or []
+        for p in incoming:
+            _require_known_mac_hardware(p)
         ids = []
         last_engine = None
         for p in incoming:
@@ -1181,11 +1210,12 @@ def create_app(data_dir: Optional[str] = None, start_scheduler: bool = True, *,
         """Apply one patch to many profiles — the dashboard's multi-select edit."""
         ids = body.get("ids") or []
         patch = body.get("patch") or {}
-        updated = []
+        pending = []
         for pid in ids:
             d = dash.get(pid)
             if not d:
                 continue
+            previous = d.copy()
             for key, value in patch.items():
                 if key == "addTags":
                     d["tags"] = sorted({*d.get("tags", []), *value})
@@ -1198,6 +1228,10 @@ def create_app(data_dir: Optional[str] = None, start_scheduler: bool = True, *,
                     d["timezone"] = devices.LOCALES.get(value, (d.get("timezone"), None))[0]
                 else:
                     d[key] = value
+            _require_known_mac_hardware(d, previous)
+            pending.append(d)
+        updated = []
+        for d in pending:
             _remember_engine(d)
             updated.append(decorate(dash.save(d)))
         return updated

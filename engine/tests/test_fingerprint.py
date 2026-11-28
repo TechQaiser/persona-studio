@@ -182,3 +182,17 @@ def test_generated_macos_profiles_use_current_metal_strings():
         fp = generate(os="macos", seed=seed)
         assert "Metal Renderer" in fp.webgl_renderer
         assert validate(fp) == []
+
+
+def test_known_mac_hardware_checks_leave_unlisted_macs_alone():
+    from dataclasses import replace
+
+    vendor, renderer = devices.WEBGL["macos"][1]
+    profile = replace(generate(os="macos", seed=42), webgl_vendor=vendor,
+                      webgl_renderer=renderer, hardware_concurrency=8, device_memory=24)
+    assert validate(profile) == []
+    assert any("Mac hardware" in issue for issue in validate(replace(profile, device_memory=32)))
+    assert any("Mac hardware" in issue for issue in validate(replace(profile, hardware_concurrency=12)))
+    vendor, renderer = devices.WEBGL["macos"][2]
+    legacy = replace(profile, webgl_vendor=vendor, webgl_renderer=renderer)
+    assert not any("Mac hardware" in issue for issue in validate(legacy))
