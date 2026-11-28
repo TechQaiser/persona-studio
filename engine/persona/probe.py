@@ -201,8 +201,8 @@ def check_proxy(profile: Profile, store: ProfileStore,
 # blocked. Navigating the page straight to the endpoint sidesteps that — it's a
 # top-level request, and the handshake is still the browser's real one — then we
 # read the JSON out of the rendered body.
-_TLS_PARSE = """
-() => {
+_TLS_PARSE = r"""
+(source) => {
   const raw = document.body ? document.body.innerText : '';
   let d;
   try { d = JSON.parse(raw); } catch (e) { return null; }
@@ -216,16 +216,20 @@ _TLS_PARSE = """
   let cipherCount = 0;
   if (ja3 && ja3.includes(',')) {
     cipherCount = (ja3.split(',')[1] || '').split('-').filter(Boolean).length;
-  } else if (tls.ciphers) {
+  } else if (Array.isArray(tls.ciphers)) {
     cipherCount = tls.ciphers.length;
   }
 
-  // GREASE (RFC 8701) is stripped from ja3/ja4, so look at the raw response:
-  // services that list ciphers name it ("TLS_GREASE…") or show a 0x?a?a value.
-  // greaseKnown tells us whether the service exposed ciphers at all — if it
-  // only gave a ja3 string, absence of GREASE means nothing.
-  const greaseKnown = /cipher/i.test(raw) || /grease/i.test(raw);
-  const grease = /grease/i.test(raw) || /0x[0-9a-f]a[0-9a-f]a/i.test(raw);
+  // JA3 and JA4 omit GREASE. Only the full echo is known to retain the
+  // original cipher suite and extension lists.
+  const fullEcho = source === 'https://tls.peet.ws/api/all';
+  const ciphers = Array.isArray(tls.ciphers) ? tls.ciphers : [];
+  const extensions = Array.isArray(tls.extensions) ? tls.extensions.map(e => e?.name) : [];
+  const grease = fullEcho && [...ciphers, ...extensions].some(name =>
+    typeof name === 'string' && (/^TLS_GREASE\b/i.test(name) || /\b0x([0-9a-f])a\1a\b/i.test(name))
+  );
+  const hasNames = list => list.length > 0 && list.every(name => typeof name === 'string' && name.trim());
+  const greaseKnown = grease || (fullEcho && hasNames(ciphers) && hasNames(extensions));
 
   return {
     ja3, ja3Hash, ja4,
@@ -240,7 +244,7 @@ def _read_tls(page) -> Optional[dict]:
     for url in TLS_ECHO:
         try:
             page.goto(url, wait_until="domcontentloaded", timeout=20000)
-            info = page.evaluate(_TLS_PARSE)
+            info = page.evaluate(_TLS_PARSE, page.url)
             if info and (info.get("ja3Hash") or info.get("ja4")):
                 info["source"] = url
                 return info
@@ -291,13 +295,11 @@ def check_tls(profile: Profile, store: ProfileStore, context=None,
             "Speaks HTTP/2 like a browser", "h2" in ja4.split("_")[0],
             "no h2 in the ALPN — browsers negotiate it, most scripts don't"))
 
-    # GREASE is Chrome/Chromium's signature (RFC 8701). Only assert it when the
-    # service actually exposed the cipher list — otherwise its absence is just
-    # the ja3 spec stripping it, not a real finding.
+    # Normalized fingerprints do not establish that GREASE was absent.
     if info.get("greaseKnown"):
         checks.append(_check(
             "Sends GREASE like a real Chrome", bool(info.get("grease")),
-            "no GREASE values — this isn't a stock Chromium ClientHello"))
+            "the TLS echo lists no GREASE values in the observed handshake"))
 
     if info.get("cipherCount"):
         checks.append(_check(
