@@ -5,7 +5,11 @@ here is the logic that decides *what counts as a problem* — the part that woul
 silently give wrong answers if it broke.
 """
 
-from persona.probe import _is_private, check_leaks, check_tls
+import json
+
+import pytest
+
+from persona.probe import _TLS_PARSE, _is_private, check_leaks, check_tls
 
 
 def test_private_ipv4_ranges():
@@ -58,6 +62,7 @@ class FakeTlsPage:
 
     def goto(self, url, **kw):
         self.goto_calls.append(url)
+        self.url = url
 
     def evaluate(self, _js, *args):
         return self._parsed
@@ -114,6 +119,33 @@ def test_tls_reports_error_when_no_service_answers():
     res = check_tls(None, None, context=FakeTlsContext(None))
     assert res["ok"] is False
     assert "error" in res
+
+
+def test_tls_parser_requires_handshake_evidence():
+    playwright = pytest.importorskip("playwright.sync_api")
+    full = "https://tls.peet.ws/api/all"
+    ciphers = {"ciphers": ["TLS_AES_128_GCM_SHA256"]}
+    cases = [
+        ("https://check.ja3.zone/", {"cipher_count": 15, "note": "GREASE removed"}, (False, False)),
+        (full, ciphers, (False, False)),
+        (full, {**ciphers, "extensions": [{"name": "server_name (0)"}]}, (True, False)),
+        (full, {**ciphers, "extensions": [{"name": "reserved (0x3a3a)"}]}, (True, True)),
+        (full, {**ciphers, "extensions": [{"name": "reserved (0x3a4a)"}]}, (True, False)),
+    ]
+    with playwright.sync_playwright() as pw:
+        try:
+            browser = pw.chromium.launch()
+        except playwright.Error as error:
+            if "Executable doesn't exist" not in str(error):
+                raise
+            pytest.skip("Playwright Chromium is not installed")
+        with browser:
+            page = browser.new_page()
+            for source, fields, expected in cases:
+                page.evaluate("(text) => document.body.innerText = text",
+                              json.dumps({"tls": {"ja3_hash": "test", **fields}}))
+                result = page.evaluate(_TLS_PARSE, source)
+                assert (result["greaseKnown"], result["grease"]) == expected
 
 
 def test_private_addresses_are_not_a_leak():
