@@ -90,6 +90,16 @@ const SCREENS = {
 };
 const CORES = { Windows: [4, 6, 8, 12, 16], macOS: [8, 10, 12], Linux: [4, 8, 16], Android: [6, 8] };
 const RAM = { Windows: [8, 16, 32], macOS: [8, 16, 32], Linux: [8, 16], Android: [4, 6, 8] };
+function knownMacMemory(os, renderer) {
+  if (os !== "macOS") return null;
+  const chip = /^ANGLE \(Apple, ANGLE Metal Renderer: Apple M([12]), Unspecified Version\)$/.exec(renderer)?.[1];
+  return chip === "1" ? [8, 16] : chip === "2" ? [8, 16, 24] : null;
+}
+function chipDefaults(os, renderer, cores, memory) {
+  const supported = knownMacMemory(os, renderer);
+  if (!supported) return { cores, memory };
+  return { cores: 8, memory: supported.includes(memory) ? memory : supported[supported.length - 1] };
+}
 const LOCALES = {
   "en-US": "America/New_York", "en-GB": "Europe/London", "en-PK": "Asia/Karachi",
   "en-IN": "Asia/Kolkata", "de-DE": "Europe/Berlin", "fr-FR": "Europe/Paris",
@@ -322,7 +332,7 @@ function freshDevice(os, locale = "en-US") {
   const gpu = rnd(GPUS[os]);
   return {
     browserVersion: chrome, userAgent: uaFor(os, chrome),
-    screen: rnd(SCREENS[os]), cores: rnd(CORES[os]), memory: rnd(RAM[os]),
+    screen: rnd(SCREENS[os]), ...chipDefaults(os, gpu, rnd(CORES[os]), rnd(RAM[os])),
     webglVendor: vendorFor(gpu), webglRenderer: gpu,
     locale, timezone: LOCALES[locale] || LOCALES["en-US"],
   };
@@ -1231,7 +1241,8 @@ function Editor({ profile, live, folders = [], onClose, onSave }) {
   const [p, setP] = useState(profile);
   const [tab, setTab] = useState("general");
   const set = (patch) => setP(x => ({ ...x, ...patch }));
-  const changeOS = (os) => set({ os, userAgent: uaFor(os), screen: SCREENS[os][0], cores: CORES[os][1], memory: RAM[os][1], webglRenderer: GPUS[os][0], webglVendor: vendorFor(GPUS[os][0]) });
+  const macMemory = knownMacMemory(p.os, p.webglRenderer);
+  const changeOS = (os) => set({ os, userAgent: uaFor(os), screen: SCREENS[os][0], ...chipDefaults(os, GPUS[os][0], CORES[os][1], RAM[os][1]), webglRenderer: GPUS[os][0], webglVendor: vendorFor(GPUS[os][0]) });
   const changeLocale = (locale) => set({ locale, timezone: LOCALES[locale] });
   const setProxy = (patch) => set({ proxy: { ...(p.proxy || { type: "HTTP", host: "", port: "", user: "", pass: "", country: "" }), ...patch } });
 
@@ -1435,14 +1446,14 @@ function Editor({ profile, live, folders = [], onClose, onSave }) {
                   <select className="ps-in" value={p.screen} onChange={e => set({ screen: e.target.value })}>{[...new Set([p.screen, ...SCREENS[p.os]])].map(s => <option key={s}>{s}</option>)}</select>
                 </Field>
                 <Field label="CPU cores">
-                  <select className="ps-in" value={p.cores} onChange={e => set({ cores: Number(e.target.value) })}>{[...new Set([p.cores, ...CORES[p.os]])].map(c => <option key={c}>{c}</option>)}</select>
+                  <select className="ps-in" value={p.cores} onChange={e => set({ cores: Number(e.target.value) })}>{[...new Set([p.cores, ...(macMemory ? [8] : CORES[p.os])])].map(c => <option key={c}>{c}</option>)}</select>
                 </Field>
                 <Field label="Memory (GB)">
-                  <select className="ps-in" value={p.memory} onChange={e => set({ memory: Number(e.target.value) })}>{[...new Set([p.memory, ...RAM[p.os]])].map(m => <option key={m}>{m}</option>)}</select>
+                  <select className="ps-in" value={p.memory} onChange={e => set({ memory: Number(e.target.value) })}>{[...new Set([p.memory, ...(macMemory || RAM[p.os])])].map(m => <option key={m}>{m}</option>)}</select>
                 </Field>
               </Row>
               <Field label="WebGL renderer (GPU)">
-                <select className="ps-in mono" value={p.webglRenderer} onChange={e => set({ webglRenderer: e.target.value, webglVendor: vendorFor(e.target.value) })}>{[...new Set([p.webglRenderer, ...GPUS[p.os]])].map(g => <option key={g}>{g}</option>)}</select>
+                <select className="ps-in mono" value={p.webglRenderer} onChange={e => set({ webglRenderer: e.target.value, webglVendor: vendorFor(e.target.value), ...chipDefaults(p.os, e.target.value, p.cores, p.memory) })}>{[...new Set([p.webglRenderer, ...GPUS[p.os]])].map(g => <option key={g}>{g}</option>)}</select>
               </Field>
 
               <SectionLabel icon={<Fingerprint size={13} />} text="Spoofing modes" />
@@ -2029,7 +2040,7 @@ function BulkModal({ onClose, onCreate, folder, defaultEngine, takenNames = [] }
         tags: [...new Set(tags.map(t => spin(t, { n: start + i, pad })).filter(Boolean))],
         browser: "Chrome", browserVersion: chrome,
         userAgent: uaFor(os, chrome), screen: pick(SCREENS[os]),
-        cores: pick(CORES[os], CORES[os][1]), memory: pick(RAM[os], RAM[os][1]),
+        ...chipDefaults(os, gpu, pick(CORES[os], CORES[os][1]), pick(RAM[os], RAM[os][1])),
         webglVendor: vendorFor(gpu), webglRenderer: gpu,
         canvas: "Noise", webrtc: "Altered", audio: "Noise", fonts: "Masked",
         locale, timezone: LOCALES[locale], geo: "Prompt", mediaVideo: 1, mediaAudio: 1, dnt: false,

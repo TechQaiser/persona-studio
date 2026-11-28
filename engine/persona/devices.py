@@ -96,6 +96,18 @@ HARDWARE = {
     "android": {"cores": [6, 8], "memory": [4, 6, 8]},
 }
 
+# Base M1 and M2 configurations.
+# Exact chip matching leaves unlisted Apple and Intel Macs unrestricted.
+MAC_HARDWARE = {"Apple M1": (8, (8, 16)), "Apple M2": (8, (8, 16, 24))}
+
+
+def mac_hardware(renderer: str):
+    for chip, hardware in MAC_HARDWARE.items():
+        if renderer in (chip, f"ANGLE (Apple, ANGLE Metal Renderer: {chip}, Unspecified Version)"):
+            return hardware
+    return None
+
+
 # OS token that appears in the User-Agent string.
 OS_UA_TOKEN = {
     "windows": "Windows NT 10.0; Win64; x64",

@@ -109,6 +109,12 @@ def generate(
         webgl_vendor, webgl_renderer = device["webgl"]
     else:
         webgl_vendor, webgl_renderer = rng.choice(devices.WEBGL[os_key])
+        if os_key == "macos":
+            hardware = devices.mac_hardware(webgl_renderer)
+            if hardware:
+                cores, supported_memory = hardware
+                if memory not in supported_memory:
+                    memory = supported_memory[-1]
 
     # 6. Locale -> timezone + languages (optionally steered by the proxy).
     loc = _pick_locale(rng, locale, proxy)
@@ -269,6 +275,12 @@ def validate(fp: Fingerprint) -> list[str]:
 
     if not webgl_plausible(fp.os, fp.webgl_vendor, fp.webgl_renderer):
         issues.append("webgl vendor/renderer not valid for this os")
+    hardware = devices.mac_hardware(fp.webgl_renderer) if fp.os == "macos" else None
+    if hardware:
+        cores, memory = hardware
+        if fp.hardware_concurrency != cores or fp.device_memory not in memory:
+            issues.append(f"Mac hardware does not match the selected chip: expected {cores} CPU cores "
+                          f"and one of {', '.join(map(str, memory))} GB RAM")
     if fp.webgl:
         from .webgl import backend_mismatch
         why = backend_mismatch(fp.webgl_renderer, fp.webgl)
