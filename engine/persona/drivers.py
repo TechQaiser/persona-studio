@@ -101,7 +101,7 @@ def _dns_lockdown_arg(profile: Profile) -> list[str]:
     places the user. Every local lookup is made to fail except the proxy's own
     host (which has to be found to connect to it) and localhost.
 
-    The DNS leak *check* (``persona dns``) verifies this from the outside."""
+    ``persona dns`` reports observed resolvers, not proof of this path."""
     if not profile.proxy:
         return []
     from urllib.parse import urlsplit

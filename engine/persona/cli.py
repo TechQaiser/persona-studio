@@ -17,7 +17,7 @@ Command-line interface for Persona.
     persona trust <name|id>                       (score it like a fingerprinter would)
     persona session <name|id>                     (session health: expired cookies + live logins)
     persona proxy test <name|id>                  (exit IP, country + WebRTC leaks)
-    persona dns <name|id>                         (do DNS lookups leak past the proxy?)
+    persona dns <name|id>                         (report observed DNS resolvers)
     persona tls <name|id>                         (TLS/JA3 handshake — the pre-JS layer)
     persona cookies list|export|import <name|id>  (move a session in or out)
     persona ext list|add|remove <name|id> [path]  (browser extensions)
@@ -534,6 +534,8 @@ def cmd_proxy_test(args, store: ProfileStore) -> int:
     if args.json:
         print(json.dumps(res))
         return 0 if res.get("ok") else 1
+    if "dnsIsolationVerified" in res and res["dnsIsolationVerified"] is None:
+        print("  DNS isolation was not verified by this test.")
     if res.get("error"):
         print(_c(f"Failed: {res['error']}", C.RED))
         return 1
@@ -573,11 +575,13 @@ def cmd_dns(args, store: ProfileStore) -> int:
         return 1
     from .probe import check_dns
     if not args.json:
-        print(_c(f"Checking '{prof.name}' for DNS leaks...", C.CYN))
+        print(_c(f"Checking DNS resolvers for '{prof.name}'...", C.CYN))
     res = check_dns(prof, store, engine=args.engine)
     if args.json:
         print(json.dumps(res))
         return 0 if res.get("ok") else 1
+    if res["isolationVerified"] is None:
+        print("  DNS isolation was not verified by this test.")
     if res.get("error"):
         print(_c(f"Failed: {res['error']}", C.RED))
         return 1
@@ -1179,7 +1183,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--json", action="store_true", help="Print the raw result as JSON")
     c.set_defaults(func=cmd_tls)
 
-    c = sub.add_parser("dns", help="Check whether DNS lookups leak past the proxy")
+    c = sub.add_parser("dns", help="Report which DNS resolvers the test service observed")
     c.add_argument("ref")
     c.add_argument("--engine", help="Test with a different engine than the profile's")
     c.add_argument("--json", action="store_true", help="Print the raw result as JSON")
