@@ -1216,6 +1216,10 @@ function ProbePanel({ probe, kind }) {
         </div>
       )}
       {d.error && <div className="ps-check">{d.error}</div>}
+      {((kind === "dns" && d.isolationVerified === null)
+        || (kind === "proxy" && d.dnsIsolationVerified === null)) && (
+        <div className="ps-hint">DNS isolation was not verified by this test.</div>
+      )}
       {checks.map((c, i) => (
         <div key={i} className={"ps-check" + (c.ok ? " ok" : "")}>
           {c.ok ? <Check size={12} /> : <X size={12} />}
@@ -1565,17 +1569,17 @@ function Editor({ profile, live, folders = [], onClose, onSave }) {
                       disabled={!cookiesReady || probe?.state === "running"}
                       onClick={() => runProbe("dns", () => api.dns(p.id))}
                       title={cookiesReady
-                        ? "Do the profile's DNS lookups exit through the proxy, or leak to your real ISP?"
+                        ? "Which DNS resolvers did the test service observe?"
                         : "Save the profile first: the DNS test opens its real browser."}>
-                      <Globe size={13} /> DNS leak test
+                      <Globe size={13} /> DNS resolver test
                     </button>
                   </div>
                   <ProbePanel probe={probe} kind="proxy" />
                   <ProbePanel probe={probe} kind="dns" />
                   <div className="ps-hint"><MapPin size={12} /> {cookiesReady
-                    ? "Test connection routes a real request and reports the exit IP, country and WebRTC leaks. DNS leak test checks whether name lookups escape the proxy to your real ISP's resolver."
+                    ? "Test connection reports the exit IP, country and WebRTC exposure. The DNS resolver test reports which resolvers it saw, not the path taken to reach them."
                     : live
-                      ? "Test connection checks the proxy from this form: exit IP, country and speed. Save the profile for the full browser test (WebRTC, DNS leak)."
+                      ? "Test connection checks exit IP, country and speed. Save the profile for the full browser test, including WebRTC and DNS resolver observations."
                       : "Start the engine (start.bat, or persona serve) to test the proxy."}</div>
                 </>
               ) : <div className="ps-hint">No proxy — this profile connects directly. Turn it on to route through a residential or datacenter proxy.</div>}

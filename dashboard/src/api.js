@@ -94,7 +94,7 @@ export const api = {
   checkProxy: (proxy) => req("POST", "/api/proxy/check", { proxy }),
   trust: (id) => req("POST", `/api/profiles/${id}/trust`),
   tls: (id) => req("POST", `/api/profiles/${id}/tls`),
-  // DNS leak check: do name lookups escape the proxy to your real ISP?
+  // Observed DNS resolvers; this does not verify the route used.
   dns: (id) => req("POST", `/api/profiles/${id}/dns`),
   // Auto-adjust: align the profile to what its browser actually presents.
   align: (id) => req("POST", `/api/profiles/${id}/align`),

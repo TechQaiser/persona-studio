@@ -74,16 +74,15 @@ import isn't wired yet.)
 persona trust acct-01            # score it the way a fingerprinting script would
 persona align acct-01            # auto-adjust: match the profile to what the browser shows
 persona proxy test acct-01       # exit IP, country, timezone match + WebRTC leaks
-persona dns acct-01              # do DNS lookups exit through the proxy, or leak to your ISP?
+persona dns acct-01              # show DNS resolvers seen by the test service
 persona tls acct-01              # the TLS/JA3 handshake — the one layer JS can't touch
 ```
 
-`dns` is the companion to `proxy test`: even with the proxy hiding your IP, if
-name lookups go to your own ISP's resolver the sites you visit are still visible
-at your real location. It hands a third-party test service a batch of unique
-subdomains to resolve, reads back which resolvers actually did the work, and
-fails if any sits outside the proxy's country. (It's also folded into `proxy
-test`.) Needs internet.
+`dns` asks a third-party test service which recursive resolvers looked up its
+test names. When a proxy country is set, it also checks whether each resolver's
+reported country matches it. A match or mismatch does not prove the route from
+the browser to the resolver. This check also runs as part of `proxy test`.
+Needs internet.
 
 `align` is the fix for a low trust score. The checker fails whenever the
 *declared* identity and the *presented* one disagree — which is unavoidable with
@@ -268,7 +267,7 @@ curl -H "X-Persona-Token: $(cat ~/.persona/api-token)" http://127.0.0.1:8787/api
 | POST | `/api/profiles/{id}/trust` | Trust score + the individual checks (grade is cached for Health) |
 | POST | `/api/profiles/{id}/align` | Auto-adjust to what the browser presents; before→after |
 | POST | `/api/profiles/{id}/tls` | TLS/JA3/JA4 handshake fingerprint |
-| POST | `/api/profiles/{id}/dns` | DNS leak check — which resolvers see the lookups |
+| POST | `/api/profiles/{id}/dns` | DNS resolver observation; `isolationVerified: null` means the route was not verified |
 | POST | `/api/profiles/{id}/warmup` | Start a background warm-up (`minutes`, `preset`) |
 | POST | `/api/profiles/{id}/attach` | Open with a CDP endpoint (optional `{headless}`); returns `port`, `wsUrl`, snippets |
 | GET | `/api/profiles/health` | One row per profile: coherence, proxy, cached trust, schedule |

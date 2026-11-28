@@ -29,8 +29,8 @@ A self-hosted alternative to GoLogin, Multilogin and AdsPower.
 - **Locked-down local API.** `persona serve` now needs a per-start token, only
   accepts CORS from the dashboard and rejects DNS-rebinding `Host` headers, so
   other web pages can't launch profiles or read cookies through `localhost`.
-- **No DNS leaks behind a proxy.** Chromium engines start with resolver rules
-  that send every lookup through the proxy instead of your ISP.
+- **DNS lockdown behind a proxy.** Chromium engines start with resolver rules
+  that block local lookups except for the proxy host and localhost.
 - **Timezone and geolocation from the proxy's exit IP.** Rotating and
   residential proxies no longer contradict the profile's stored zone.
 - **SOCKS5 proxies with username/password** work in Chromium engines through
@@ -120,7 +120,7 @@ persona-studio/
 | 🔎 **Trust checker** | Grades the *real* browser against the checks a fingerprinter runs |
 | ✨ **Auto-adjust** | One click aligns a profile to what its browser actually presents — grade jumps to A |
 | 📡 **Proxy & leak test** | Exit IP, country and timezone match + WebRTC leak detection |
-| 🌐 **DNS leak check** | Confirms name lookups exit through the proxy, not your real ISP's resolver |
+| 🌐 **DNS resolver test** | Reports observed resolvers and their countries; does not verify the route |
 | 🌐 **Proxy pool** | Import, health-check and assign proxies round-robin across profiles |
 | 📌 **Same device every launch** | Each profile's engine identity is pinned, so a logged-in account never sees its device change |
 | 📍 **Exit-IP geo** | Timezone and city-level geolocation come from the proxy's *real* exit IP at every launch |
@@ -297,7 +297,7 @@ one was checked against a real browser, not only in unit tests:
 | **`devicePixelRatio`** | Part of the device: Macs are 2, phones use their panel's exact ratio, Windows 1536x864 is 1.25. A Mac at 1 is an instant tell. |
 | **`deviceMemory`** | Reported the way Chrome does it (a power of two, max 8). A raw "16" is a value no real Chrome produces. |
 | **Exit-IP timezone + geolocation** | The proxy's exit IP is looked up *through the proxy*, and the browser uses that IP's timezone and city. Each profile gets its own nearby spot, stable across launches, instead of every profile sharing one capital-city point. If the lookup fails, the stored values are used. |
-| **DNS lockdown** | `--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE <proxy>, EXCLUDE localhost"`: no local DNS lookups, so prefetch or WebRTC STUN can't reach your ISP's resolver. `persona dns` verifies it from the outside. |
+| **DNS lockdown** | `--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE <proxy>, EXCLUDE localhost"` blocks local lookups except for the proxy host and localhost. `persona dns` reports resolver observations, not routing proof. |
 | **WebRTC** | Real IP never exposed. On Cloak the ICE candidate is rewritten to the proxy's exit IP. |
 | **SOCKS5 with auth** | A loopback bridge holds the credentials and passes hostnames to the proxy unresolved. The proxy pool's health check uses it too. |
 | **Engine/machine warnings** | No JS patch can change the fonts your machine really has. A profile whose OS differs from this machine on Playwright/Patchright, a Linux/Android profile on Cloak, or a macOS profile on Cloak off a Mac gets a warning at `persona launch` and on the Health page. |
@@ -378,8 +378,8 @@ variables to extend it.
 - [x] Dashboard-side import (GoLogin / AdsPower / Multilogin) — an Import button
       that maps each export to a coherent profile
 
-- [x] DNS leak checker (`persona dns`) — reads which resolvers actually saw the
-      lookups and fails if any escaped the proxy's country
+- [x] DNS resolver test (`persona dns`) — reports which resolvers saw the
+      lookups and whether their reported countries match the proxy country
 - [x] Warm-up presets per vertical (`--preset ads|ecommerce|crypto|social|news`)
 - [x] Scheduled warm-up (`persona schedule`) — recurring, unattended; the server
       fires due runs from a background thread, or drive it from cron with

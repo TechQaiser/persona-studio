@@ -155,9 +155,10 @@ def check_proxy(profile: Profile, store: ProfileStore,
     latency = int((time.time() - started) * 1000)
     if not info:
         return {"ok": False, "error": "no IP service answered — is the proxy reachable?",
-                "proxy": profile.proxy.server if profile.proxy else None,
-                "latencyMs": latency,
-                "checks": leaks["checks"] + dns["checks"] + tls["checks"]}
+            "proxy": profile.proxy.server if profile.proxy else None,
+            "latencyMs": latency,
+            "dnsIsolationVerified": dns.get("isolationVerified"),
+            "checks": leaks["checks"] + dns["checks"] + tls["checks"]}
 
     fp = profile.fingerprint
     shown_tz = _launch_tz(profile, engine or profile.engine or "playwright") or fp.timezone
@@ -191,6 +192,7 @@ def check_proxy(profile: Profile, store: ProfileStore,
         "timezone": info.get("timezone"),
         "latencyMs": latency,
         "dnsCountries": dns.get("countries"),
+        "dnsIsolationVerified": dns.get("isolationVerified"),
         "ja3Hash": tls.get("ja3Hash"),
         "ja4": tls.get("ja4"),
         "checks": checks,
@@ -341,15 +343,11 @@ def check_leaks(profile: Profile, store: ProfileStore, context=None,
 
 
 # --------------------------------------------------------------------------
-# DNS leak
+# DNS resolver observation
 # --------------------------------------------------------------------------
-# A DNS *leak* is when the browser's name lookups skip the proxy and go to your
-# own ISP's resolver — so even with the proxy hiding your IP, the sites you
-# resolve are visible to (and geo-located at) your real network. The honest way
-# to see it is from outside the browser: bash.ws hands out a test id, watches
-# which resolver IPs actually query a batch of unique subdomains, and reports
-# each one's country/ASN. If a resolver sits in your real country instead of the
-# proxy's, that's the leak. Needs internet.
+# bash.ws observes which recursive resolvers query its unique subdomains.
+# Resolver IPs, countries, and ASNs do not show how the browser reached them.
+_DNS_ORIGIN = "https://bash.ws/"
 _DNS_ID_URL = "https://bash.ws/id"
 _DNS_SUB = "https://{i}.{id}.bash.ws/"
 _DNS_RESULT = "https://bash.ws/dnsleak/test/{id}?json"
@@ -378,40 +376,37 @@ async ({idUrl, subTmpl, resultTmpl, n}) => {
 
 
 def _grade_dns(rows: list, proxy_country: Optional[str], exit_ip: Optional[str] = None) -> dict:
-    """Score observed resolvers against the proxy. Pure — no browser — so it can
-    be tested without the network.
+    """Compare observed resolver geography without making a routing claim.
 
     bash.ws rows carry a ``type``: ``"ip"`` is the request's own exit IP,
     ``"dns"`` is a resolver that was seen doing the lookups, ``"conclusion"`` is
     a summary line we ignore. We grade the ``"dns"`` rows.
     """
     resolvers = [r for r in rows if (r.get("type") or "").lower() == "dns"]
-    countries = sorted({(r.get("country_code") or r.get("country") or "?") for r in resolvers})
+    codes = [(r.get("country_code") or r.get("country") or "").strip().upper()
+             for r in resolvers]
+    countries = sorted({code or "?" for code in codes})
     asns = sorted({str(r.get("asn")) for r in resolvers if r.get("asn")})
 
     checks = [_check("DNS resolution was observed", bool(resolvers),
                      f"{len(resolvers)} resolver(s) seen"
                      + (f" in {', '.join(countries)}" if countries else ""))]
 
-    want = (proxy_country or "").upper()
+    want = (proxy_country or "").strip().upper()
     if want and resolvers:
-        # With a proxy, every resolver should sit in the proxy's country. Any
-        # resolver elsewhere is a name lookup that escaped the tunnel.
-        strays = [r for r in resolvers
-                  if (r.get("country_code") or "").upper() and (r.get("country_code") or "").upper() != want]
+        matches = all(code == want for code in codes)
         checks.append(_check(
-            "DNS stays inside the proxy country (no ISP leak)",
-            not strays,
-            f"expected all in {want}, but saw {', '.join(countries)}"
-            if strays else f"all resolvers in {want}"))
+            "DNS resolver geography matches proxy country (routing not verified)",
+            matches,
+            f"all resolvers in {want}" if matches
+            else f"expected all in {want}, but saw {', '.join(countries)}"))
     elif resolvers:
-        # No proxy country to compare against — there's nothing to "leak" past,
-        # so this is just the baseline: which resolvers your traffic uses.
         checks.append(_check("DNS resolvers (baseline, no proxy country set)", True,
                              ", ".join(countries) or "unknown"))
 
     return {
         "ok": all(c["ok"] for c in checks),
+        "isolationVerified": None,
         "resolvers": [{"ip": r.get("ip"), "country": r.get("country"),
                        "countryCode": r.get("country_code"), "asn": r.get("asn")}
                       for r in resolvers],
@@ -423,18 +418,23 @@ def _grade_dns(rows: list, proxy_country: Optional[str], exit_ip: Optional[str] 
 
 def check_dns(profile: Profile, store: ProfileStore, context=None,
               exit_ip: Optional[str] = None, engine: Optional[str] = None) -> dict:
-    """Check whether the profile's DNS lookups leak past the proxy.
-
-    Works without a proxy too — then it simply reports which resolvers your
-    traffic uses, the baseline you compare a proxied run against.
-    """
+    """Report which public recursive resolvers the test service observed."""
     def run(ctx):
-        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page = None
         try:
+            # The service endpoints must be read from their own origin.
+            page = ctx.new_page()
+            page.goto(_DNS_ORIGIN, wait_until="domcontentloaded", timeout=30000)
             return page.evaluate(_DNS_JS, {"idUrl": _DNS_ID_URL, "subTmpl": _DNS_SUB,
                                            "resultTmpl": _DNS_RESULT, "n": 8})
         except Exception as e:
-            return {"error": str(e).splitlines()[0]}
+            return {"error": str(e).partition("\n")[0] or "DNS diagnostic unavailable"}
+        finally:
+            if page is not None:
+                try:
+                    page.close()
+                except Exception:
+                    pass
 
     result = run(context) if context is not None else None
     if result is None:
@@ -442,8 +442,9 @@ def check_dns(profile: Profile, store: ProfileStore, context=None,
             result = run(ctx)
 
     if not result or result.get("error") or not isinstance(result.get("rows"), list):
-        return {"ok": False, "error": (result or {}).get("error") or "no DNS result",
-                "checks": [_check("DNS leak test reachable", False,
+        return {"ok": False, "isolationVerified": None,
+                "error": (result or {}).get("error") or "no DNS result",
+                "checks": [_check("DNS resolver test reachable", False,
                                   (result or {}).get("error") or "bash.ws unreachable")]}
 
     country = (profile.proxy.country if profile.proxy else None)
