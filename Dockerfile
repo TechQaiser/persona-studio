@@ -16,7 +16,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      tini xvfb x11vnc fluxbox novnc websockify \
+      tini libatomic1 xvfb x11vnc fluxbox novnc websockify \
       fonts-liberation fonts-noto-core fonts-noto-color-emoji \
  && rm -rf /var/lib/apt/lists/*
 

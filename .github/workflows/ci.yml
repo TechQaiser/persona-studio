@@ -11,8 +11,10 @@ permissions:
 jobs:
   engine:
     name: Engine tests
-    runs-on: ubuntu-latest
+    # Not "latest": Python 3.9 has no build for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.9", "3.11", "3.12"]
     steps:
