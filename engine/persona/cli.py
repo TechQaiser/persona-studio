@@ -237,8 +237,9 @@ def cmd_csv(args, store: ProfileStore) -> int:
         rows = dash.list()
         if args.tag:
             rows = [d for d in rows if args.tag in (d.get("tags") or [])]
-        Path(args.file).write_text(csvio.export_csv(rows, passwords=args.passwords),
-                                   encoding="utf-8", newline="")
+        # open(), not write_text(newline=...): that argument needs Python 3.10.
+        with open(args.file, "w", encoding="utf-8", newline="") as f:
+            f.write(csvio.export_csv(rows, passwords=args.passwords))
         hint = "" if args.passwords else "  (proxy passwords left out; --passwords to include)"
         print(_c(f"Wrote {len(rows)} profile(s) to {args.file}", C.GRN) + _c(hint, C.DIM))
         return 0
