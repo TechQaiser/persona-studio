@@ -142,3 +142,24 @@ def test_launch_progress_is_reported_on_the_profile(client, tmp_path, monkeypatc
         time.sleep(0.25)
     assert row["launchProgress"]["done"] == 5 and row["launchProgress"]["total"] == 10
     client.post(f"/api/profiles/{pid}/stop")
+
+
+def test_an_older_chromium_is_not_ready_after_a_playwright_update(tmp_path, monkeypatch):
+    # Each Playwright release launches one exact Chromium build. Counting any
+    # download as ready made the first launch fail with "Executable doesn't exist".
+    from persona import engines
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(tmp_path))
+    monkeypatch.setattr(engines, "_chromium_revision", lambda package: {"playwright": "200", "patchright": "210"}[package])
+    (tmp_path / "chromium-100").mkdir()
+    assert not engines.chromium_ready()
+    (tmp_path / "chromium-200").mkdir()
+    assert engines.chromium_ready()
+    assert not engines.chromium_ready("patchright")      # it launches its own build
+
+
+def test_chromium_revision_is_read_from_the_installed_package():
+    import pytest
+    pytest.importorskip("playwright")
+    from persona import engines
+    assert engines._chromium_revision("playwright").isdigit()
+    assert engines._chromium_revision("no_such_package") is None

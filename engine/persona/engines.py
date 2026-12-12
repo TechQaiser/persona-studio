@@ -15,6 +15,8 @@ The JSON is ``{engine, stage, done, total, at}``: stage is ``download``,
 
 from __future__ import annotations
 
+import importlib
+import importlib.util
 import json
 import logging
 import os
@@ -71,9 +73,29 @@ def _playwright_browsers_dir() -> Path:
     return Path.home() / ".cache" / "ms-playwright"
 
 
-def chromium_ready() -> bool:
+def _chromium_revision(package: str) -> Optional[str]:
+    """The Chromium build this Playwright/Patchright release launches. Each
+    release wants its own, so an older download doesn't count after an update."""
+    spec = importlib.util.find_spec(package)
+    if spec is None or not spec.origin:
+        return None
+    listing = Path(spec.origin).parent / "driver" / "package" / "browsers.json"
+    try:
+        browsers = json.loads(listing.read_text(encoding="utf-8"))["browsers"]
+        return next(str(b["revision"]) for b in browsers if b["name"] == "chromium")
+    except (OSError, ValueError, KeyError, StopIteration):
+        return None
+
+
+def chromium_ready(package: str = "playwright") -> bool:
+    """Is the Chromium that ``package`` (playwright or patchright) launches here?"""
     d = _playwright_browsers_dir()
-    return d.is_dir() and any(p.name.startswith("chromium-") for p in d.iterdir())
+    if not d.is_dir():
+        return False
+    rev = _chromium_revision(package)
+    if rev:
+        return (d / f"chromium-{rev}").is_dir()
+    return any(p.name.startswith("chromium-") for p in d.iterdir())
 
 
 def cloak_ready() -> bool:
@@ -93,7 +115,7 @@ def status() -> dict:
         if name == "cloak":
             ready = installed and cloak_ready()
         elif name in ("playwright", "patchright"):
-            ready = installed and chromium_ready()
+            ready = installed and chromium_ready(name)
         else:
             ready = installed                  # Camoufox: fetched with `camoufox fetch`
         out[name] = {"installed": installed, "ready": ready,
@@ -198,12 +220,12 @@ _PW_PCT = re.compile(r"(\d+)% of ([\d.]+) ?(MiB|MB|GiB)")
 
 
 def install_chromium(engine: str = "playwright") -> bool:
-    """Fetch Playwright's Chromium (also used by Patchright), reporting progress
-    parsed from the installer's own bar."""
-    from playwright._impl._driver import compute_driver_executable, get_driver_env
-    node, cli = compute_driver_executable()
+    """Fetch the Chromium that ``engine`` (playwright or patchright) launches,
+    reporting progress parsed from the installer's own bar."""
+    driver = importlib.import_module(f"{engine}._impl._driver")
+    node, cli = driver.compute_driver_executable()
     emit(engine, "download")
-    proc = subprocess.Popen([node, cli, "install", "chromium"], env=get_driver_env(),
+    proc = subprocess.Popen([node, cli, "install", "chromium"], env=driver.get_driver_env(),
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace", bufsize=1)
     last = 0.0
@@ -233,6 +255,7 @@ def install(engine: str) -> bool:
     if engine == "cloak":
         return cloak_ready() or install_cloak()
     if engine in ("playwright", "patchright", "chromium"):
-        return chromium_ready() or install_chromium("playwright" if engine == "chromium" else engine)
+        package = "playwright" if engine == "chromium" else engine
+        return chromium_ready(package) or install_chromium(package)
     raise RuntimeError(f"Nothing to download for the '{engine}' engine "
                        "(Camoufox: run `camoufox fetch`).")
