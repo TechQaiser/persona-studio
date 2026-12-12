@@ -262,7 +262,7 @@ def to_engine_profile(d: dict) -> Profile:
         viewport_height=vh,
         hardware_concurrency=int(d.get("cores", 8)),
         device_memory=int(d.get("memory", 16)),
-        fonts=devices.FONTS.get(os_key, []),
+        fonts=devices.default_browser_fonts(os_key),
         cameras=int(d.get("mediaVideo", 1)),
         microphones=int(d.get("mediaAudio", 1)),
         webgl_vendor=vendor,

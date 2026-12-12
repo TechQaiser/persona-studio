@@ -177,6 +177,14 @@ def test_metal_renderers_are_plausible_only_on_macos():
     assert not webgl_plausible("linux", "Google Inc. (Apple)", metal)
 
 
+def test_macos_font_defaults_do_not_claim_sf_pro():
+    pytest.importorskip("fastapi")
+    from persona.server import to_engine_profile
+
+    assert "SF Pro" not in to_engine_profile({"id": "fixture", "os": "macOS"}).fingerprint.fonts
+    assert all("SF Pro" not in generate(os="macos", seed=i).fonts for i in range(30))
+
+
 def test_generated_macos_profiles_use_current_metal_strings():
     for seed in range(20):
         fp = generate(os="macos", seed=seed)

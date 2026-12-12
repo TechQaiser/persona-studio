@@ -213,6 +213,11 @@ FONTS = {
     ],
 }
 
+def default_browser_fonts(os_key: str) -> list[str]:
+    """Named browser defaults; system-ui is not a named SF Pro family."""
+    return [font for font in FONTS.get(os_key, []) if os_key != "macos" or font != "SF Pro"]
+
+
 # Real Android phones as coherent bundles. A mobile fingerprint is only
 # convincing when the model name in the User-Agent, the Android version, the
 # screen size, the GPU and the RAM all describe the *same* handset — a "Pixel 7"

@@ -119,6 +119,10 @@ def generate(
     #    factor — phones always have both, desktops sometimes have neither.
     pool = devices.FONTS[os_key]
     fonts = sorted(rng.sample(pool, k=max(6, len(pool) - rng.randint(0, 6))))
+    # Filter after sampling so the rest of the seeded choices do not change.
+    if os_key == "macos":
+        named = set(devices.default_browser_fonts(os_key))
+        fonts = [font for font in fonts if font in named]
     if is_mobile:
         cameras, microphones = 2, 1
     else:
