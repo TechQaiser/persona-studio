@@ -4,7 +4,9 @@ These don't need FastAPI installed — to_engine_profile / dashboard_coherence
 live at module level and only touch the engine core.
 """
 
-from persona import validate
+import pytest
+
+from persona import devices, validate
 from persona.server import to_engine_profile, dashboard_coherence
 
 
@@ -49,6 +51,32 @@ def test_proxy_is_converted():
     assert prof.proxy is not None
     assert prof.proxy.server == "socks5://h.proxy.io:1080"
     assert prof.proxy.username == "u"
+
+
+def test_mac_hardware_write_checks_preserve_old_profiles(tmp_path):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+    from persona.server import TOKEN_HEADER, create_app
+
+    app = create_app(str(tmp_path), start_scheduler=False)
+    with TestClient(app, base_url="http://localhost") as client:
+        client.headers[TOKEN_HEADER] = client.get("/api/token").json()["token"]
+        valid = dict(BASE, os="macOS", webglRenderer=devices.WEBGL["macos"][0][1])
+        invalid = dict(valid, memory=32)
+        assert client.post("/api/profiles", json=invalid).status_code == 400
+        assert client.post("/api/profiles/batch", json={"profiles": [valid, invalid]}).status_code == 400
+        assert client.get("/api/profiles").json() == []
+        created = client.post("/api/profiles", json=valid)
+        assert created.status_code == 200
+        pid = created.json()["id"]
+        assert client.put(f"/api/profiles/{pid}", json=invalid).status_code == 400
+        assert client.post("/api/profiles/bulk", json={"ids": [pid], "patch": {"memory": 32}}).status_code == 400
+        assert client.get("/api/profiles").json()[0]["memory"] == 16
+        legacy = dict(valid, id="legacy", webglRenderer=devices.WEBGL["macos"][2][1], memory=32)
+        assert client.post("/api/profiles", json=legacy).status_code == 200
+        renamed = client.put("/api/profiles/legacy", json=dict(legacy, name="Renamed"))
+        assert renamed.status_code == 200
+        assert renamed.json()["memory"] == 32
 
 
 def test_validate_tolerates_missing_id():

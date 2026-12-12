@@ -60,6 +60,7 @@ def test_align_reconciles_mac_profile_to_windows_host(tmp_path, monkeypatch):
     store = ProfileStore(tmp_path)
     prof = Profile(name="mac-on-win", fingerprint=generate(seed=1, os="macos", locale="en-US"),
                    engine="cloak")
+    prof.fingerprint.hardware_concurrency = 10  # Simulate a saved legacy profile.
     store.save(prof)
 
     monkeypatch.setattr(probe, "_observe", lambda *a, **k: _windows_host_seen(prof))
