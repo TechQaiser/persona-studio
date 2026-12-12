@@ -1,8 +1,9 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { api } from "./api";
+import { api, IS_DEMO } from "./api";
+import Flag from "./Flag";
 import {
   Layers, Globe, FolderTree, Copy, Trash2, Play, Square, Pencil,
-  Search, Plus, Filter, ShieldCheck, ShieldAlert, X, Zap, Users,
+  Search, Plus, Filter, ShieldCheck, ShieldAlert, X, Zap,
   Cpu, MonitorSmartphone, Fingerprint, Wifi, WifiOff, Check, Clipboard,
   Settings, Boxes, Activity, MapPin, Clock, Camera, Mic, Blocks,
   RefreshCw, Server, Sparkles, ArrowRight, Star, Circle,
@@ -187,7 +188,7 @@ function coherence(p) {
 }
 
 /* ---- seed data --------------------------------------------------- */
-const FOLDERS = ["All profiles", "Facebook Ads", "Amazon Stores", "Crypto", "QA Testing"];
+const FOLDERS = ["All profiles", "QA Testing", "Ad Verification", "AI Agents", "Personal"];
 let uid = 100;
 // Collision-resistant local id: a counter (unique within a page load) plus a
 // random suffix (so ids don't repeat across reloads / other sessions). In live
@@ -195,21 +196,23 @@ let uid = 100;
 const nid = () => (++uid).toString(36) + Math.random().toString(36).slice(2, 6);
 
 const seed = [
-  mk("FB-Ads-01", "Facebook Ads", "running", "Windows", ["client-a"], "US"),
-  mk("FB-Ads-02", "Facebook Ads", "stopped", "Windows", ["client-a"], "US"),
-  mk("AMZ-Store-EU", "Amazon Stores", "running", "macOS", ["eu"], "DE"),
-  mk("Crypto-Air-07", "Crypto", "stopped", "Linux", ["airdrop"], null),
-  mk("PK-Mobile-01", "QA Testing", "running", "Android", ["mobile", "urdu"], "PK"),
-  mk("QA-Sandbox", "QA Testing", "stopped", "Windows", ["internal"], "GB"),
+  mk("qa-london-win11", "QA Testing", "running", "Windows", ["checkout", "uk"], "GB", "cloak"),
+  mk("qa-karachi-pixel", "QA Testing", "stopped", "Android", ["mobile"], "PK", "patchright"),
+  mk("qa-paris-linux", "QA Testing", "stopped", "Linux", ["regression"], "FR", "playwright"),
+  mk("adverify-de-mac", "Ad Verification", "running", "macOS", ["display", "eu"], "DE", "cloak"),
+  mk("adverify-us-win", "Ad Verification", "stopped", "Windows", ["video", "us"], "US", "cloak"),
+  mk("agent-research-01", "AI Agents", "running", "Windows", ["agent"], "US", "patchright"),
+  mk("agent-pricing-02", "AI Agents", "stopped", "macOS", ["agent", "nightly"], "ES", "camoufox"),
+  mk("personal-private", "Personal", "stopped", "Windows", ["no-proxy"], null, "cloak"),
 ];
 
-function mk(name, folder, status, os, tags, country) {
+function mk(name, folder, status, os, tags, country, engine = "playwright") {
   const locale = country && COUNTRY_LOCALE[country] ? COUNTRY_LOCALE[country] : "en-US";
   return {
-    id: nid(), name, folder, status, os, tags, engine: "playwright",
+    id: nid(), name, folder, status, os, tags, engine,
     browser: "Chrome", browserVersion: "151.0.0.0", userAgent: uaFor(os),
     screen: SCREENS[os][0], cores: CORES[os][1], memory: RAM[os][1],
-    webglVendor: os === "macOS" ? "Google Inc. (Apple)" : "Google Inc. (NVIDIA)",
+    webglVendor: vendorFor(GPUS[os][0]),
     webglRenderer: GPUS[os][0],
     canvas: "Noise", webrtc: "Altered", audio: "Noise", fonts: "Masked",
     locale, timezone: LOCALES[locale], geo: "Prompt",
@@ -568,6 +571,7 @@ export default function App() {
       catch (e) { toast.error("Launch failed: " + e.message); }
       return;
     }
+    if (p?.status !== "running") toast.info("Demo: no browser opens here. Install Persona Studio to launch this profile for real.");
     setProfiles(ps => ps.map(x => x.id === id ? { ...x, status: x.status === "running" ? "stopped" : "running", lastActive: "now" } : x));
   };
   const clone = async (p) => {
@@ -705,12 +709,10 @@ export default function App() {
               ["proxies", Globe, "Proxies"],
               ["folders", FolderTree, "Folders"],
               ["automation", Zap, "Automation"],
-              ["team", Users, "Team"],
               ["settings", Settings, "Settings"],
             ].map(([k, Ic, label]) => (
               <button key={k} onClick={() => setView(k)} className={"ps-navitem" + (view === k ? " active" : "")}>
                 <Ic size={16} /> <span>{label}</span>
-                {k === "engines" && <span className="ps-nav-tag">new</span>}
               </button>
             ))}
           </nav>
@@ -733,28 +735,35 @@ export default function App() {
           <div className={"ps-side-foot " + mode} title={live ? "Connected to the engine — launching opens a real browser." : "Engine API not found — sample data only. Start it with: persona serve"}>
             <span className="ps-foot-dot" />
             <span>{mode === "connecting" ? "Connecting…" : live ? "Engine online" : "Demo mode"}</span>
-            <span className="ps-foot-ver">v{config?.version || "0.2.2"}</span>
+            <span className="ps-foot-ver">v{config?.version || __APP_VERSION__}</span>
           </div>
         </aside>
 
         {/* ---- Main ---- */}
         <main className="ps-main">
+          {IS_DEMO && (
+            <div className="ps-demobar">
+              <span><b>Live demo</b> with sample data. Nothing leaves this page and no browser opens.</span>
+              <a href="https://github.com/TechQaiser/persona-studio#install" target="_blank" rel="noreferrer">Install Persona Studio <ArrowRight size={13} /></a>
+            </div>
+          )}
           <div className="ps-stats">
             <Stat icon={<Boxes size={16} />} label="Profiles" value={profiles.length} />
             <Stat icon={<Activity size={16} />} label="Running" value={running} accent={T.mint} pulse={running > 0} />
             <Stat icon={<Server size={16} />} label="Proxies" value={proxyCount} accent={T.lilac} />
             <Stat icon={<ShieldCheck size={16} />} label="Coherent"
               value={coherentCount + "/" + profiles.length} accent={T.violet} />
-            <div style={{ flex: 1 }} />
+            <div className="ps-topactions">
             <button className="ps-btn ghost" onClick={importProfiles} title="Import profiles exported from GoLogin, AdsPower or Multilogin"><Download size={14} /> Import</button>
-            <button className="ps-btn ghost" onClick={exportCsv} title={sel.size ? `Export the ${sel.size} selected profiles to a spreadsheet` : "Export every profile to a spreadsheet (CSV)"}><FileSpreadsheet size={14} /> Export CSV</button>
-            <button className="ps-btn ghost" onClick={importCsv} title="Apply an edited spreadsheet: matching rows update their profile, new rows create one"><Upload size={14} /> Import CSV</button>
+            <button className="ps-iconbtn" aria-label="Export CSV" onClick={exportCsv} title={sel.size ? `Export the ${sel.size} selected profiles to a spreadsheet` : "Export every profile to a spreadsheet (CSV)"}><FileSpreadsheet size={15} /></button>
+            <button className="ps-iconbtn" aria-label="Import CSV" onClick={importCsv} title="Import CSV: apply an edited spreadsheet: matching rows update their profile, new rows create one"><Upload size={15} /></button>
             <button className="ps-btn ghost" onClick={() => setBulk(true)}><Boxes size={14} /> Bulk create</button>
             <button className="ps-btn primary" onClick={() => setEditor(newProfile(folder, defaultEngine))}><Plus size={15} /> New profile</button>
             <button className="ps-iconbtn" title="Command palette (⌘K / Ctrl-K)" onClick={() => setCmdOpen(true)}><Command size={15} /></button>
             <button className="ps-iconbtn" title={palette === "light" ? "Switch to dark" : "Switch to light"} onClick={toggleTheme}>
               {palette === "light" ? <Moon size={15} /> : <Sun size={15} />}
             </button>
+            </div>
           </div>
 
           {view === "profiles" && (
@@ -1000,7 +1009,7 @@ function ProfilesView({ filtered, query, setQuery, folder, sel, setSel, toggleSe
                     <td><span className="ps-engine-chip">{ENGINE_META[p.engine]?.label || p.engine || "Playwright"}</span></td>
                     <td>
                       {p.proxy
-                        ? <div className="ps-proxy"><Wifi size={13} color={T.mint} /><span className="ps-mono">{p.proxy.country}</span><span className="ps-mono dim">{p.proxy.type}</span></div>
+                        ? <div className="ps-proxy"><Flag country={p.proxy.country} /><span className="ps-mono">{p.proxy.country}</span><span className="ps-mono dim">{p.proxy.type}</span></div>
                         : <div className="ps-proxy off"><WifiOff size={13} color={T.dim} /> <span className="dim">Direct</span></div>}
                     </td>
                     <td>
@@ -1147,7 +1156,7 @@ function Stat({ icon, label, value, accent, pulse }) {
 function newProfile(folder, defaultEngine = ENGINE_ORDER[0]) {
   const os = "Windows";
   return {
-    id: nid(), name: "", folder: folder === "All profiles" ? "Facebook Ads" : folder,
+    id: nid(), name: "", folder: folder === "All profiles" ? "Unfiled" : folder,
     status: "stopped", os, tags: [], engine: defaultEngine, browser: "Chrome", browserVersion: "151.0.0.0",
     userAgent: uaFor(os), screen: SCREENS[os][0], cores: CORES[os][1], memory: RAM[os][1],
     webglVendor: "Google Inc. (NVIDIA)", webglRenderer: GPUS[os][0],
@@ -1397,7 +1406,7 @@ function Editor({ profile, live, folders = [], onClose, onSave }) {
         <div className="ps-drawer-body">
           {tab === "general" && (
             <>
-              <Field label="Profile name"><input className="ps-in" value={p.name} onChange={e => set({ name: e.target.value })} placeholder="e.g. FB-Ads-03" /></Field>
+              <Field label="Profile name"><input className="ps-in" value={p.name} onChange={e => set({ name: e.target.value })} placeholder="e.g. qa-london-win11" /></Field>
               <Row>
                 <Field label="Folder">
                   <select className="ps-in" value={p.folder} onChange={e => set({ folder: e.target.value })}>
@@ -1405,7 +1414,7 @@ function Editor({ profile, live, folders = [], onClose, onSave }) {
                   </select>
                 </Field>
                 <Field label="Tags (comma separated)">
-                  <input className="ps-in" value={(p.tags || []).join(", ")} onChange={e => set({ tags: e.target.value.split(",").map(s => s.trim()).filter(Boolean) })} placeholder="client-a, priority" />
+                  <input className="ps-in" value={(p.tags || []).join(", ")} onChange={e => set({ tags: e.target.value.split(",").map(s => s.trim()).filter(Boolean) })} placeholder="checkout, uk" />
                 </Field>
               </Row>
               <Field label="Notes"><textarea className="ps-in" rows={3} value={p.notes} onChange={e => set({ notes: e.target.value })} placeholder="Anything worth remembering about this account…" /></Field>
@@ -2024,7 +2033,7 @@ function BulkModal({ onClose, onCreate, folder, defaultEngine, takenNames = [] }
       taken.add(name);
       list[i] = {
         name,
-        folder: folder === "All profiles" ? "Facebook Ads" : folder,
+        folder: folder === "All profiles" ? "Unfiled" : folder,
         status: "stopped", os, engine,
         tags: [...new Set(tags.map(t => spin(t, { n: start + i, pad })).filter(Boolean))],
         browser: "Chrome", browserVersion: chrome,
@@ -2894,7 +2903,7 @@ function SettingsView({ live, config, engines, engineSt, onInstallEngine, onShow
           <div className="ps-set-h"><Info size={15} color={T.violet} /> About</div>
           <div className="ps-set-row">
             <div className="ps-set-label">Persona Studio</div>
-            <span className="ps-pill" style={{ background: T.violetDim, color: T.lilac }}>v{config?.version || "0.2.2"}</span>
+            <span className="ps-pill" style={{ background: T.violetDim, color: T.lilac }}>v{config?.version || __APP_VERSION__}</span>
           </div>
           <div className="ps-set-note" style={{ marginTop: 6 }}>Open-source, self-hosted anti-detect browser &amp; profile manager. {live ? "Engine connected." : "Running in demo mode — start persona serve to go live."}</div>
         </div>
@@ -2905,7 +2914,6 @@ function SettingsView({ live, config, engines, engineSt, onInstallEngine, onShow
 
 function Placeholder({ view }) {
   const map = {
-    team: [Users, "Team", "Invite members, set roles, and share profiles securely."],
   };
   const [Ic, title, desc] = map[view] || [Boxes, "Soon", ""];
   return (
@@ -2981,6 +2989,8 @@ a { color: inherit; }
 /* main */
 .ps-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ps-stats { display: flex; align-items: center; gap: 26px; padding: 18px 26px; border-bottom: 1px solid ${T.line}; background: ${T.bg2}; flex-wrap: wrap; }
+.ps-table th, .ps-env, .ps-env .ps-mono, .ps-proxy, .ps-pname { white-space: nowrap; }
+.ps-topactions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
 .ps-stat { display: flex; align-items: center; gap: 11px; }
 .ps-stat-ic { width: 34px; height: 34px; border-radius: 10px; background: ${T.surface}; border: 1px solid ${T.line}; display: flex; align-items: center; justify-content: center; }
 .ps-stat-ic.pulse { animation: pulsering 2.4s infinite; }
@@ -3252,6 +3262,9 @@ select.ps-in { cursor: pointer; }
 .ps-pager-info b { color: ${T.text}; font-weight: 600; }
 @keyframes ps-pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .ps-cookie-actions .ps-btn.disabled { opacity: .5; cursor: progress; }
+.ps-demobar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: space-between; padding: 9px 22px; font-size: 12.5px; color: ${T.text}; background: ${T.violetDim}; border-bottom: 1px solid ${T.line}; }
+.ps-demobar a { display: inline-flex; align-items: center; gap: 5px; color: ${T.lilac}; font-weight: 600; text-decoration: none; }
+.ps-demobar a:hover { text-decoration: underline; }
 .ps-hint code { font-family: ${FONT.mono}; font-size: 11px; color: ${T.text}; }
 .ps-hint { display: flex; align-items: flex-start; gap: 8px; font-size: 11.5px; color: ${T.muted}; margin-top: 12px; line-height: 1.55; background: ${T.bg}; border: 1px solid ${T.lineSoft}; padding: 11px 13px; border-radius: 10px; }
 .ps-hint svg { flex-shrink: 0; margin-top: 1px; color: ${T.violet}; }
@@ -3300,6 +3313,8 @@ select.ps-in { cursor: pointer; }
 .ps-folders-manage { background: none; border: none; color: ${T.violet}; font-size: 10.5px; font-weight: 600; cursor: pointer; font-family: inherit; padding: 0; }
 .ps-folders-manage:hover { color: ${T.lilac}; text-decoration: underline; }
 
+@media (max-width: 1340px) { .ps-env .ps-mono.dim { display: none; } }
+@media (max-width: 1240px) { .ps-table th, .ps-env, .ps-env .ps-mono, .ps-pname { white-space: normal; } }
 @media (max-width: 860px) {
   .ps-side { position: fixed; z-index: 40; transform: translateX(-100%); }
   .ps-search { max-width: 40vw; }

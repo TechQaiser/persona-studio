@@ -340,7 +340,7 @@ def to_dashboard_profile(prof: Profile) -> dict:
     fp = prof.fingerprint
     return {
         "name": prof.name,
-        "folder": "Facebook Ads",
+        "folder": "Unfiled",
         "status": "stopped",
         "os": OS_TO_DASH.get(fp.os, "Windows"),
         "engine": prof.engine or "playwright",

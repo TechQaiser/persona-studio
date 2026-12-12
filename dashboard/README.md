@@ -1,8 +1,7 @@
-# Persona Dashboard
+# Persona Studio dashboard
 
-The web front-end for [Persona](../README.md) — an operations console for
-managing browser profiles, styled after commercial anti-detect browsers but
-open-source and self-hosted.
+The web front end of [Persona Studio](../README.md): one place to create, check
+and launch browser profiles.
 
 > This is the UI. For the engine that actually generates fingerprints and
 > launches browsers, see [`../engine`](../engine).
@@ -22,6 +21,9 @@ npm run build      # outputs to dist/
 npm run preview
 ```
 
+`VITE_DEMO=1 npm run build` makes the public live demo: sample data only, and it
+never looks for an engine. The *Live demo* workflow publishes it.
+
 ## What's inside
 
 - **Profile grid** — live running/stopped status, environment, proxy, last active,
@@ -30,7 +32,7 @@ npm run preview
   screen, CPU/RAM, WebGL, and the spoofing modes for canvas, WebRTC, audio and
   fonts, plus timezone, locale, geolocation and media devices.
 - **Launch engine selector** — pick the stealth backend per profile
-  (`playwright` / `patchright` / `camoufox`); Persona manages, the engine renders.
+  (`cloak` / `camoufox` / `patchright` / `playwright`); Persona manages, the engine renders.
 - **Live coherence meter** — the signature feature. As you edit a fingerprint it
   re-checks consistency in real time (mirroring the engine's `validate()`), so a
   Windows profile wearing an Apple GPU is flagged instantly.
@@ -50,7 +52,7 @@ To go live, start the engine API in another terminal:
 
 ```bash
 cd ../engine
-pip install -e ".[api,launch]"
+pip install -e ".[studio]"
 playwright install chromium
 persona serve
 ```

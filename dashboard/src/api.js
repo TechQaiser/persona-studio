@@ -17,6 +17,9 @@ const BASE = import.meta.env.VITE_API_URL ||
   (["5173", "4173"].includes(window.location.port) || window.location.protocol === "file:"
     ? "http://localhost:8787" : window.location.origin);
 
+// The public demo build (GitHub Pages) never looks for an engine: sample data only.
+export const IS_DEMO = import.meta.env.VITE_DEMO === "1";
+
 // The engine issues a fresh API token each time it starts and only hands it to
 // the dashboard's own origin. Fetch it lazily; refetch once if the engine
 // restarted (401) since we last asked.
@@ -56,6 +59,7 @@ async function req(method, path, body) {
 
 export const api = {
   async ping() {
+    if (IS_DEMO) return false;
     try {
       const res = await fetch(BASE + "/api/health");
       return res.ok;
