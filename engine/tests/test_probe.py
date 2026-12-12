@@ -55,6 +55,7 @@ class FakeTlsPage:
     def __init__(self, parsed):
         self._parsed = parsed
         self.goto_calls = []
+        self.closed = False
 
     def goto(self, url, **kw):
         self.goto_calls.append(url)
@@ -62,10 +63,17 @@ class FakeTlsPage:
     def evaluate(self, _js, *args):
         return self._parsed
 
+    def close(self):
+        self.closed = True
+
 
 class FakeTlsContext:
     def __init__(self, parsed):
-        self.pages = [FakeTlsPage(parsed)]
+        self.pages = [FakeTlsPage(None)]
+        self.diagnostic = FakeTlsPage(parsed)
+
+    def new_page(self):
+        return self.diagnostic
 
 
 CHROME_TLS = {
@@ -76,10 +84,13 @@ CHROME_TLS = {
 
 
 def test_tls_real_chromium_passes_every_check():
-    res = check_tls(None, None, context=FakeTlsContext(CHROME_TLS))
+    context = FakeTlsContext(CHROME_TLS)
+    res = check_tls(None, None, context=context)
     assert res["ok"] is True
     assert res["ja4"].startswith("t13")
     assert all(c["ok"] for c in res["checks"])
+    assert context.pages[0].goto_calls == []
+    assert context.diagnostic.closed
 
 
 def test_tls_flags_a_non_tls13_handshake():
@@ -111,9 +122,21 @@ def test_tls_does_not_penalise_grease_when_service_hides_ciphers():
 
 
 def test_tls_reports_error_when_no_service_answers():
-    res = check_tls(None, None, context=FakeTlsContext(None))
+    context = FakeTlsContext(None)
+    res = check_tls(None, None, context=context)
     assert res["ok"] is False
     assert "error" in res
+    assert context.diagnostic.closed
+
+
+def test_tls_reports_unavailable_diagnostic_tab():
+    class ClosedContext:
+        def new_page(self):
+            raise RuntimeError("context has closed")
+
+    res = check_tls(None, None, context=ClosedContext())
+    assert res["ok"] is False
+    assert res["error"] == "TLS diagnostic tab could not open"
 
 
 def test_private_addresses_are_not_a_leak():
