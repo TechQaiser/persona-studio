@@ -91,7 +91,7 @@ opens the profile and prints the CDP address to connect to.
 | | |
 |---|---|
 | **Identity** | Coherent desktop and Android fingerprints, pinned per profile, with a live coherence meter |
-| **Checks** | Trust grade from the real browser, TLS/JA3, DNS and WebRTC leaks, one-click auto-adjust |
+| **Checks** | Trust grade from the real browser, TLS/JA3, WebRTC leaks, which DNS resolvers were seen, one-click auto-adjust |
 | **Proxies** | HTTP, SOCKS4/5 with passwords, pool with health checks, timezone and location from the exit IP |
 | **Sessions** | Persistent and isolated, cookie import/export, history with rollback, backup, scheduled warm-up |
 | **Scale** | Bulk create and edit, CSV round-trip, import from GoLogin, AdsPower and Multilogin |

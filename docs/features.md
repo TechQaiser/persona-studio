@@ -25,7 +25,7 @@ Everything Persona Studio does, in detail. For a quick look, start with the
 | **Trust check** | Opens the real browser and grades what a fingerprinting script would see (`persona trust`) |
 | **Auto-adjust** | Rewrites mismatched values to what the browser actually presents (`persona align`) |
 | **TLS / JA3** | Reads the handshake, the layer JavaScript can't reach (`persona tls`) |
-| **DNS leak** | Shows which resolvers saw the lookups (`persona dns`) |
+| **DNS resolver test** | Shows which resolvers a test service saw, and whether they match the proxy's country. It doesn't prove the route (`persona dns`) |
 | **Health page** | Coherence, proxy, trust grade and schedule for every profile on one page |
 
 ## Proxies
@@ -150,7 +150,7 @@ one was checked against a real browser, not only in unit tests:
 | **`devicePixelRatio`** | Part of the device: Macs are 2, phones use their panel's exact ratio, Windows 1536x864 is 1.25. A Mac at 1 is an instant tell. |
 | **`deviceMemory`** | Reported the way Chrome does it (a power of two, max 8). A raw "16" is a value no real Chrome produces. |
 | **Exit-IP timezone + geolocation** | The proxy's exit IP is looked up *through the proxy*, and the browser uses that IP's timezone and city. Each profile gets its own nearby spot, stable across launches, instead of every profile sharing one capital-city point. If the lookup fails, the stored values are used. |
-| **DNS lockdown** | `--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE <proxy>, EXCLUDE localhost"`: no local DNS lookups, so prefetch or WebRTC STUN can't reach your ISP's resolver. `persona dns` verifies it from the outside. |
+| **DNS lockdown** | `--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE <proxy>, EXCLUDE localhost"`: blocks local lookups except for the proxy host and localhost. `persona dns` reports resolver observations, not routing proof. |
 | **WebRTC** | Real IP never exposed. On Cloak the ICE candidate is rewritten to the proxy's exit IP. |
 | **SOCKS5 with auth** | A loopback bridge holds the credentials and passes hostnames to the proxy unresolved. The proxy pool's health check uses it too. |
 | **Engine/machine warnings** | No JS patch can change the fonts your machine really has. A profile whose OS differs from this machine on Playwright/Patchright, a Linux/Android profile on Cloak, or a macOS profile on Cloak off a Mac gets a warning at `persona launch` and on the Health page. |

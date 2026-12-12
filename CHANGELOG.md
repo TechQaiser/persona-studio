@@ -52,6 +52,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   goes to *Unfiled*.
 - The README is shorter; details moved to `docs/features.md`.
 
+- The DNS test reports which resolvers were seen and whether their countries
+  match the proxy, without claiming that proves the route. A resolver with an
+  unknown country no longer counts as a match
+  ([#3](https://github.com/TechQaiser/persona-studio/pull/3), thanks @vieGPT).
+
 ### Removed
 - The *Team* page, which was only a placeholder.
 
@@ -60,6 +65,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   exist". Any downloaded Chromium counted as ready, but each Playwright release
   launches one exact build. The check now looks for that build, separately for
   Patchright, and downloads it when it's missing.
+- M1 and M2 Mac profiles keep the CPU cores and memory those chips were sold
+  with: when generated, edited, or sent to the API, and in the coherence meter
+  ([#6](https://github.com/TechQaiser/persona-studio/pull/6), thanks @vieGPT).
+- The TLS and DNS tests run in their own tab, and Chrome's GREASE values are
+  graded only when the response shows enough of the handshake
+  ([#2](https://github.com/TechQaiser/persona-studio/pull/2),
+  [#4](https://github.com/TechQaiser/persona-studio/pull/4), thanks @vieGPT).
+- macOS profiles no longer claim *SF Pro*, which browsers don't expose by name
+  ([#5](https://github.com/TechQaiser/persona-studio/pull/5), thanks @vieGPT).
+- CSV export works on Python 3.9.
 - The dashboard's top bar no longer wraps onto a second line on a 1360px screen.
 - **Dashboard profiles were a new device on every launch** with the Playwright
   and Patchright engines. Profiles created in the dashboard had no stored seed,

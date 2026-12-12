@@ -191,6 +191,9 @@ function coherence(p) {
     issues.push("Timezone doesn't match locale");
   if (p.cores && !(Number(p.cores) >= 2 && Number(p.cores) <= 128))
     issues.push("CPU cores atypical for " + p.os);
+  const macMemory = knownMacMemory(p.os, p.webglRenderer);
+  if (macMemory && (Number(p.cores) !== 8 || !macMemory.includes(Number(p.memory))))
+    issues.push(`This Mac chip has 8 CPU cores and ${macMemory.join(", ").replace(/, (\d+)$/, " or $1")} GB RAM`);
   if (p.proxy?.country && COUNTRY_LOCALE[p.proxy.country] &&
       COUNTRY_LOCALE[p.proxy.country] !== p.locale)
     issues.push("Locale differs from proxy country (" + p.proxy.country + ")");
@@ -221,7 +224,7 @@ function mk(name, folder, status, os, tags, country, engine = "playwright") {
   return {
     id: nid(), name, folder, status, os, tags, engine,
     browser: "Chrome", browserVersion: "151.0.0.0", userAgent: uaFor(os),
-    screen: SCREENS[os][0], cores: CORES[os][1], memory: RAM[os][1],
+    screen: SCREENS[os][0], ...chipDefaults(os, GPUS[os][0], CORES[os][1], RAM[os][1]),
     webglVendor: vendorFor(GPUS[os][0]),
     webglRenderer: GPUS[os][0],
     canvas: "Noise", webrtc: "Altered", audio: "Noise", fonts: "Masked",
@@ -1168,7 +1171,7 @@ function newProfile(folder, defaultEngine = ENGINE_ORDER[0]) {
   return {
     id: nid(), name: "", folder: folder === "All profiles" ? "Unfiled" : folder,
     status: "stopped", os, tags: [], engine: defaultEngine, browser: "Chrome", browserVersion: "151.0.0.0",
-    userAgent: uaFor(os), screen: SCREENS[os][0], cores: CORES[os][1], memory: RAM[os][1],
+    userAgent: uaFor(os), screen: SCREENS[os][0], ...chipDefaults(os, GPUS[os][0], CORES[os][1], RAM[os][1]),
     webglVendor: "Google Inc. (NVIDIA)", webglRenderer: GPUS[os][0],
     canvas: "Noise", webrtc: "Altered", audio: "Noise", fonts: "Masked",
     locale: "en-US", timezone: "America/New_York", geo: "Prompt",
