@@ -1,7 +1,7 @@
-# PyInstaller spec for the Windows app. Build from the repo root, after
+# PyInstaller spec for the Windows, macOS and Linux apps. Build from the repo root, after
 # `npm run build` in dashboard/:
 #     pyinstaller packaging/PersonaStudio.spec --noconfirm
-# Output: dist/PersonaStudio/PersonaStudio.exe (a folder build: the server
+# Output: dist/PersonaStudio/PersonaStudio[.exe] (a folder build: the server
 # re-runs the exe for each launch, which a one-file build would unpack each time).
 from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_submodules
 

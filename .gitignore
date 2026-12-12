@@ -11,6 +11,8 @@ venv/
 # node
 node_modules/
 .vite/
+# the built dashboard, copied in for the wheel
+engine/persona/dashboard/
 # os
 .DS_Store
 # persona launcher marker

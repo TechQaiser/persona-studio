@@ -29,6 +29,7 @@ Command-line interface for Persona.
     persona default-engine [name]                 (show/set the engine new profiles use)
     persona import-from <file>                    (import from GoLogin/AdsPower/Multilogin)
     persona vault enable|status                   (encrypt proxy passwords at rest)
+    persona studio                               (dashboard + API in one command)
     persona serve [--host] [--port]               (run the HTTP API for the dashboard)
 """
 
@@ -945,6 +946,17 @@ def cmd_import_from(args, store: ProfileStore) -> int:
     return 0
 
 
+def cmd_studio(args, store: ProfileStore) -> int:
+    from .app import run_app
+    try:
+        import fastapi, playwright, uvicorn  # noqa: F401, E401
+    except ImportError as e:
+        print(_c(f"The studio needs one more install ({e.name} is missing):", C.RED))
+        print('  pip install "persona-studio[studio]"')
+        return 1
+    return run_app(host=args.host, port=args.port, data_dir=args.data_dir)
+
+
 def cmd_serve(args, store: ProfileStore) -> int:
     from .server import serve
     serve(host=args.host, port=args.port, data_dir=args.data_dir, dashboard_dir=args.dashboard)
@@ -1298,6 +1310,11 @@ def build_parser() -> argparse.ArgumentParser:
     vt = c.add_subparsers(dest="vault_command", required=True)
     vt.add_parser("status", help="Show whether the vault is on, locked or unlocked").set_defaults(func=cmd_vault)
     vt.add_parser("enable", help="Turn on encryption and encrypt existing secrets").set_defaults(func=cmd_vault)
+
+    c = sub.add_parser("studio", help="Start the dashboard and API together and open it in your browser")
+    c.add_argument("--host", default="127.0.0.1")
+    c.add_argument("--port", type=int, default=8787)
+    c.set_defaults(func=cmd_studio)
 
     c = sub.add_parser("serve", help="Run the HTTP API for the dashboard")
     c.add_argument("--host", default="127.0.0.1")

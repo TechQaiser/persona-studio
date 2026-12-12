@@ -1,9 +1,9 @@
 # Persona Engine
 
-The Python core of [Persona](../README.md): coherent fingerprint generation,
+The Python core of [Persona Studio](https://github.com/TechQaiser/persona-studio): coherent fingerprint generation,
 profile storage, and a Playwright-based launcher, with a full CLI.
 
-> This is the backend. For the visual dashboard see [`../dashboard`](../dashboard).
+> This is the backend. For the visual dashboard see [`dashboard/`](https://github.com/TechQaiser/persona-studio/tree/main/dashboard).
 
 ## Install
 
@@ -39,7 +39,8 @@ persona backup acct-01 acct-01.zip        # profile + whole session, one portabl
 persona restore acct-01.zip               # bring it back (add --new-id to clone it)
 persona collisions                        # any two profiles sharing a fingerprint?
 persona import-from gologin-export.json   # migrate from another anti-detect tool
-persona serve                  # run the HTTP API the dashboard talks to
+persona studio                 # the dashboard and its API together, opened in your browser
+persona serve                  # only the HTTP API the dashboard talks to
 ```
 
 `export`/`import` move a profile's *config* (a JSON file). `backup`/`restore`
@@ -146,7 +147,7 @@ token — which is itself a signal on your next visit.
 ### Changing many profiles at once
 
 ```bash
-persona apply --tag client-a --engine cloak        # move a whole set to CloakBrowser
+persona apply --tag qa --engine cloak              # move a whole set to CloakBrowser
 persona apply --all --locale de-DE                 # locale, timezone and languages together
 persona apply acct-01 acct-02 --add-tag q3 --regen # fresh fingerprints, same accounts
 persona apply --tag old --proxy "" -y              # "" means go direct

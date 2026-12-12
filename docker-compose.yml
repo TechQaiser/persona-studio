@@ -1,0 +1,21 @@
+services:
+  studio:
+    image: ghcr.io/techqaiser/persona-studio:latest
+    build: .
+    # Fixed, so a browser profile isn't "in use on another computer" after an update.
+    hostname: persona
+    # Only this computer can connect. Don't publish these on a public address:
+    # the dashboard controls every profile and session in it.
+    ports:
+      - "127.0.0.1:8787:8787"
+      - "127.0.0.1:6080:6080"
+    volumes:
+      - persona-data:/data
+    environment:
+      VNC_PASSWORD: ${VNC_PASSWORD:-}
+      PERSONA_PASSWORD: ${PERSONA_PASSWORD:-}
+    shm_size: 1gb
+    restart: unless-stopped
+
+volumes:
+  persona-data:

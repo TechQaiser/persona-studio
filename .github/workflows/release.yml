@@ -1,36 +1,54 @@
 name: Release
 
-# Push a version tag (v0.2.0) to build the Windows app and publish a release
-# whose notes come from that version's CHANGELOG section.
+# Push a version tag (v0.3.0) to build the Windows, macOS and Linux apps, publish
+# a release whose notes come from that version's CHANGELOG section, and upload the
+# Python package to PyPI.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to (re)build, e.g. v0.2.0"
+        description: "Existing tag to (re)build, e.g. v0.3.0"
         required: true
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
-  windows:
-    name: Windows app
-    runs-on: windows-latest
-    env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  app:
+    name: App (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, target: windows-x64, ext: zip }
+          - { os: macos-latest, target: macos-arm64, ext: tar.gz }
+          # An older Ubuntu, so the app also runs on distributions with an older glibc.
+          - { os: ubuntu-22.04, target: linux-x64, ext: tar.gz }
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Check the tag matches the package version
-        shell: bash
         run: |
-          want="${TAG#v}"
-          have=$(grep -Po '^__version__ = "\K[^"]+' engine/persona/__init__.py)
-          [ "$want" = "$have" ] || { echo "tag $TAG but __version__ is $have"; exit 1; }
+          python - <<'PY'
+          import os, re
+          have = re.search(r'^__version__ = "([^"]+)"', open("engine/persona/__init__.py", encoding="utf-8").read(), re.M)[1]
+          want = os.environ["TAG"].lstrip("v")
+          assert have == want, f"tag v{want} but __version__ is {have}"
+          PY
 
       - uses: actions/setup-node@v4
         with:
@@ -41,9 +59,6 @@ jobs:
           npm ci
           npm run build
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - name: Install the engine and build tools
         run: |
           python -m pip install --upgrade pip
@@ -53,30 +68,97 @@ jobs:
         working-directory: engine
         run: python -m pytest -q
 
-      - name: Build PersonaStudio.exe
+      - name: Build the app
         run: pyinstaller packaging/PersonaStudio.spec --noconfirm
 
       - name: Smoke-test the app
-        shell: bash
         run: |
-          ./dist/PersonaStudio/PersonaStudio.exe --data-dir "$RUNNER_TEMP/smoke" create smoke --os windows --engine playwright
-          ./dist/PersonaStudio/PersonaStudio.exe --data-dir "$RUNNER_TEMP/smoke" engines
+          ./dist/PersonaStudio/PersonaStudio --data-dir "$RUNNER_TEMP/smoke" create smoke --os windows --engine playwright
+          ./dist/PersonaStudio/PersonaStudio --data-dir "$RUNNER_TEMP/smoke" engines
 
       - name: Package
-        shell: pwsh
         run: |
-          $v = "$env:TAG".TrimStart("v")
-          $zip = "PersonaStudio-$v-windows-x64.zip"
-          Compress-Archive -Path dist/PersonaStudio -DestinationPath $zip
-          # LF line ending, so `sha256sum -c` works on Linux/macOS too.
-          [IO.File]::WriteAllText("$PWD/SHA256SUMS.txt", (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() + "  $zip`n")
-          python packaging/release_notes.py $v notes.md
+          name="PersonaStudio-${TAG#v}-${{ matrix.target }}.${{ matrix.ext }}"
+          mkdir out
+          if [ "${{ matrix.ext }}" = zip ]; then
+            (cd dist && 7z a -tzip "../out/$name" PersonaStudio > /dev/null)
+          else
+            tar -czf "out/$name" -C dist PersonaStudio      # keeps symlinks and exec bits
+          fi
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.target }}
+          path: out/*
+
+  python:
+    name: Python package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - working-directory: dashboard
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install build twine
+          python packaging/bundle_dashboard.py
+          python -m build engine --outdir pypi
+          twine check pypi/*
+          python -m zipfile -l pypi/*.whl | grep persona/dashboard/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-package
+          path: pypi/*
+
+  release:
+    name: GitHub release
+    needs: [app, python]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: app-*
+          path: files
+          merge-multiple: true
+      - run: |
+          (cd files && sha256sum PersonaStudio-* > SHA256SUMS.txt)
+          python3 packaging/release_notes.py "${TAG#v}" notes.md
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           name: Persona Studio ${{ env.TAG }}
           body_path: notes.md
-          files: |
-            PersonaStudio-*-windows-x64.zip
-            SHA256SUMS.txt
+          files: files/*
+
+  # Set the repository variable PYPI_PUBLISH to "true" after adding this workflow
+  # as a trusted publisher on PyPI (see docs/launch.md). No token is stored.
+  pypi:
+    name: PyPI
+    needs: [release]
+    if: vars.PYPI_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-package
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true

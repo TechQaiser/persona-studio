@@ -1,9 +1,9 @@
 """
-Where Persona is running from: a source install, or the packaged Windows app.
+Where Persona is running from: a pip or source install, or the packaged app.
 
 The server runs browser work in child processes (``persona launch``, the trust
 check, warm-ups...). From source that's ``python -m persona``; inside the
-packaged ``PersonaStudio.exe`` there is no separate Python, so the exe calls
+packaged app (``PersonaStudio``) there is no separate Python, so the app calls
 itself with the same CLI arguments (see :mod:`persona.app`).
 """
 
@@ -28,13 +28,15 @@ def persona_cmd(unbuffered: bool = False) -> list[str]:
 
 
 def bundled_dashboard() -> Optional[Path]:
-    """The built dashboard to serve alongside the API: the copy inside the
-    packaged app, or one named by PERSONA_DASHBOARD_DIR. None if there's none."""
+    """The built dashboard to serve alongside the API: one named by
+    PERSONA_DASHBOARD_DIR, or the copy shipped inside the packaged app or the
+    PyPI wheel. None if there's none (a source checkout)."""
     candidates = []
     if os.environ.get("PERSONA_DASHBOARD_DIR"):
         candidates.append(Path(os.environ["PERSONA_DASHBOARD_DIR"]))
     if frozen():
         candidates.append(Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent)) / "dashboard")
+    candidates.append(Path(__file__).resolve().parent / "dashboard")
     for c in candidates:
         if (c / "index.html").is_file():
             return c

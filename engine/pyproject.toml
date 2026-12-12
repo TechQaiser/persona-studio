@@ -3,16 +3,16 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "persona-engine"
+name = "persona-studio"
 version = "0.2.2"
-description = "Coherent browser fingerprint & profile engine for Persona."
+description = "Self-hosted anti-detect browser and profile manager with coherent fingerprints, for people and AI agents."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "Ahsan" }]
 keywords = [
-    "browser", "fingerprint", "profile-manager", "anti-detect",
-    "multi-account", "privacy", "automation", "playwright",
+    "browser", "fingerprint", "profile-manager", "anti-detect", "antidetect-browser",
+    "ai-agents", "web-scraping", "privacy", "automation", "playwright",
     "camoufox", "cloakbrowser", "patchright",
 ]
 classifiers = [
@@ -28,11 +28,14 @@ dependencies = []
 Homepage = "https://github.com/TechQaiser/persona-studio"
 Source = "https://github.com/TechQaiser/persona-studio"
 Issues = "https://github.com/TechQaiser/persona-studio/issues"
+Changelog = "https://github.com/TechQaiser/persona-studio/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 launch = ["playwright>=1.40"]
 api = ["fastapi>=0.110", "uvicorn>=0.27"]
 secure = ["cryptography>=42.0"]
+# Everything `persona studio` needs: the dashboard server and a browser driver.
+studio = ["fastapi>=0.110", "uvicorn>=0.27", "playwright>=1.40", "cryptography>=42.0"]
 dev = ["pytest>=7.0", "cryptography>=42.0"]
 
 [project.scripts]
@@ -41,9 +44,10 @@ persona = "persona.cli:main"
 [tool.setuptools.packages.find]
 include = ["persona*"]
 
-# The traffic saver's bundled extension and script ship with the package.
+# The traffic saver's bundled extension and script ship with the package, and so
+# does the built dashboard when packaging/bundle_dashboard.py has copied it in.
 [tool.setuptools.package-data]
-persona = ["assets/**/*"]
+persona = ["assets/**/*", "dashboard/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

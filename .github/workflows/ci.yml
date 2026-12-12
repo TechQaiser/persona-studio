@@ -1,6 +1,12 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   engine:
@@ -28,6 +34,43 @@ jobs:
         with:
           node-version: "20"
       - working-directory: dashboard
-        run: npm install
+        run: npm ci
       - working-directory: dashboard
         run: npm run build
+
+  install:
+    name: pip install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the package with its dashboard
+        run: |
+          (cd dashboard && npm ci && npm run build)
+          python packaging/bundle_dashboard.py
+          pip install build
+          python -m build --wheel engine --outdir wheel
+          rm -rf engine/persona/dashboard
+      - name: Install it and start the studio
+        env:
+          PERSONA_NO_BROWSER: "1"
+        run: |
+          pip install "$(ls wheel/*.whl)[studio]"
+          cd "$RUNNER_TEMP"
+          persona --data-dir data studio > studio.log 2>&1 &
+          for i in $(seq 1 180); do
+            curl -fs http://localhost:8787/api/health && break
+            sleep 1
+          done
+          curl -fs http://localhost:8787/ | grep -q 'id="root"' || { cat studio.log; exit 1; }

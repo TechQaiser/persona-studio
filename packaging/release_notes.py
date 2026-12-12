@@ -23,13 +23,18 @@ def main() -> None:
     body = section(version)
     notes = f"""## Download
 
-**Windows:** `PersonaStudio-{version}-windows-x64.zip` below. Unzip it anywhere and
-run `PersonaStudio.exe`. It starts the engine and the dashboard together and opens
-http://localhost:8787. The first start downloads Chromium (about 170 MB).
-Bundled engines: Playwright, Patchright, CloakBrowser (Camoufox needs a source
-install). Check the download against `SHA256SUMS.txt`.
+| | File | Run |
+|---|---|---|
+| **Windows** | `PersonaStudio-{version}-windows-x64.zip` | unzip, double-click `PersonaStudio.exe` |
+| **macOS** (Apple silicon) | `PersonaStudio-{version}-macos-arm64.tar.gz` | `xattr -dr com.apple.quarantine PersonaStudio`, then `./PersonaStudio/PersonaStudio` |
+| **Linux** | `PersonaStudio-{version}-linux-x64.tar.gz` | `./PersonaStudio/PersonaStudio` |
 
-**From source:** see the [Quick start](https://github.com/TechQaiser/persona-studio#quick-start).
+It starts the engine and the dashboard together and opens http://localhost:8787.
+The first start downloads Chromium (about 170 MB). Bundled engines: Playwright,
+Patchright, CloakBrowser. The apps aren't code-signed yet, so Windows and macOS
+warn about an unknown developer; check the download against `SHA256SUMS.txt`.
+
+Docker and Python installs: see [Install](https://github.com/TechQaiser/persona-studio#install).
 
 ## What's new in {version}
 

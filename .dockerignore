@@ -1,0 +1,11 @@
+*
+!dashboard
+!engine
+!docker
+**/node_modules
+**/dist
+**/__pycache__
+**/*.egg-info
+**/.pytest_cache
+engine/persona/dashboard
+engine/tests

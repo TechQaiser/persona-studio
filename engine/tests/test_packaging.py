@@ -15,6 +15,7 @@ def test_persona_cmd_from_source_and_frozen(monkeypatch):
 
 
 def test_bundled_dashboard(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime, "__file__", str(tmp_path / "pkg" / "runtime.py"))
     monkeypatch.delenv("PERSONA_DASHBOARD_DIR", raising=False)
     assert runtime.bundled_dashboard() is None
     monkeypatch.setenv("PERSONA_DASHBOARD_DIR", str(tmp_path))
@@ -27,6 +28,35 @@ def test_bundled_dashboard(tmp_path, monkeypatch):
     (tmp_path.parent / "dashboard").mkdir()
     (tmp_path.parent / "dashboard" / "index.html").write_text("x")
     assert runtime.bundled_dashboard() == tmp_path.parent / "dashboard"
+
+
+def test_dashboard_shipped_in_the_wheel(tmp_path, monkeypatch):
+    monkeypatch.delenv("PERSONA_DASHBOARD_DIR", raising=False)
+    monkeypatch.setattr(runtime, "__file__", str(tmp_path / "runtime.py"))
+    (tmp_path / "dashboard").mkdir()
+    (tmp_path / "dashboard" / "index.html").write_text("x")
+    assert runtime.bundled_dashboard() == tmp_path.resolve() / "dashboard"
+
+
+def test_studio_without_a_dashboard_says_how_to_build_one(tmp_path, monkeypatch):
+    from persona import app
+    monkeypatch.setattr(app, "_already_running", lambda port=0: False)
+    monkeypatch.setattr(runtime, "bundled_dashboard", lambda: None)
+    with pytest.raises(RuntimeError, match="npm run build"):
+        app.run_app(data_dir=str(tmp_path))
+
+
+def test_studio_passes_its_options_to_the_server(tmp_path, monkeypatch):
+    from persona import app, engines, server
+    seen = {}
+    monkeypatch.setenv("PERSONA_NO_BROWSER", "1")
+    monkeypatch.setattr(app, "_already_running", lambda port=0: False)
+    monkeypatch.setattr(app, "_open_when_up", lambda port=0: None)
+    monkeypatch.setattr(runtime, "bundled_dashboard", lambda: tmp_path)
+    monkeypatch.setattr(engines, "chromium_ready", lambda: True)
+    monkeypatch.setattr(server, "serve", lambda **kw: seen.update(kw))
+    assert app.run_app(host="0.0.0.0", port=9001, data_dir=str(tmp_path)) == 0
+    assert seen == {"host": "0.0.0.0", "port": 9001, "data_dir": str(tmp_path)}
 
 
 def test_server_serves_the_dashboard_and_still_guards_the_api(tmp_path):
