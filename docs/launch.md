@@ -1,47 +1,62 @@
 # Launch kit
 
-Copy-paste-ready posts and settings for getting Persona in front of people.
-Nothing here is automated — you submit these yourself. Order matters: do the
-repo polish (topics, About, social image, a demo GIF) **before** posting, because
-the first thing a visitor sees decides whether they star.
+Copy-paste-ready settings and posts for getting Persona Studio in front of people.
+Nothing here is automated. Finish section 0 **before** posting anywhere: the first
+thing a visitor sees decides whether they star.
 
 ---
 
-## 0. Before you post (do these first)
+## 0. Before you post
 
-- [ ] **Demo GIF at the top of the README.** 15–30s: create a profile → the
-      coherence meter moving live → launch a real browser → trust grade A. This is
-      the single highest-leverage thing. Record with [ScreenToGif](https://www.screentogif.com/)
-      (Windows) or [Kap](https://getkap.co/) (Mac). Drop it in `docs/` and link it
-      above the screenshot.
-- [ ] **GitHub topics** set (list below).
-- [ ] **About / description + website** filled in (below).
-- [ ] **Social preview image** uploaded (Settings → General → Social preview) so
-      the link shows a real card on Reddit/X/HN, not a blank box.
-- [ ] Skim the README on mobile — most HN/Reddit clicks are phones.
+In the repo, done:
+
+- [x] Demo GIF at the top of the README (`docs/demo.gif`), recorded from the real app
+- [x] Short README, details in `docs/features.md`, neutral sample profiles
+- [x] Social card (`docs/social-preview.png`)
+- [x] Workflows for the live demo, Docker image, Windows/macOS/Linux apps and PyPI
+
+On GitHub, once each:
+
+- [ ] **Settings → Pages → Source: GitHub Actions**, then run the *Live demo* workflow.
+      The README links to https://techqaiser.github.io/persona-studio/.
+- [ ] **About** (gear icon): description, website and topics below
+- [ ] **Settings → General → Social preview**: upload `docs/social-preview.png`
+- [ ] **Settings → General → Features**: turn on Discussions
+- [ ] Create the starter issues in section 8
+
+With the next release (0.3.0):
+
+- [ ] On [PyPI](https://pypi.org/manage/account/publishing/) add a pending trusted
+      publisher: project `persona-studio`, owner `TechQaiser`, repository
+      `persona-studio`, workflow `release.yml`, environment `pypi`. Then add the
+      repository variable `PYPI_PUBLISH` = `true`.
+- [ ] Set the version in `engine/persona/__init__.py`, `engine/pyproject.toml` and
+      `dashboard/package.json`, rename `[Unreleased]` in the CHANGELOG, tag `v0.3.0`
+- [ ] Make the new `persona-studio` package public (GitHub → Packages → settings)
+- [ ] In the README, shorten the Python line to `pip install "persona-studio[studio]"`
+      followed by `persona studio`, and mention the macOS and Linux apps
 
 ---
 
 ## 1. GitHub repo settings
 
-**Description** (the one-liner under the repo name):
+**Description:**
 
-> Open-source, self-hosted anti-detect browser & profile manager. Coherent
-> fingerprints, per-profile proxies & sessions. A free alternative to Multilogin,
-> GoLogin and AdsPower.
+> Open-source, self-hosted anti-detect browser and profile manager. Coherent
+> fingerprints, per-profile proxies and sessions, for people and AI agents.
 
-**Website field:** your live demo URL if you host one, else the docs page.
+**Website:** `https://techqaiser.github.io/persona-studio/`
 
-**Topics** (Settings → paste these):
+**Topics** (GitHub allows 20):
 
 ```
-anti-detect-browser  antidetect  browser-fingerprinting  fingerprint  fingerprinting
-privacy  self-hosted  multi-accounting  playwright  chromium  automation
-stealth-browser  proxy  browser-automation  python  react  gologin-alternative
-multilogin-alternative  adspower-alternative
+antidetect-browser antidetect anti-detect-browser browser-fingerprinting fingerprint
+gologin-alternative multilogin-alternative adspower-alternative stealth-browser
+web-scraping browser-automation ai-agents self-hosted privacy playwright camoufox
+proxy python react chromium
 ```
 
-The `*-alternative` topics are how people searching for a free replacement find you.
+Add `mcp` in place of `chromium` when the MCP server ships.
 
 ---
 
@@ -49,11 +64,11 @@ The `*-alternative` topics are how people searching for a free replacement find 
 
 **Title** (HN titles must be plain, no hype — "Show HN:" prefix required):
 
-> Show HN: Persona – open-source, self-hosted alternative to Multilogin
+> Show HN: Persona Studio – browser profiles whose fingerprints agree with themselves
 
 **Body:**
 
-> I built Persona because the commercial anti-detect browsers (Multilogin,
+> I built Persona Studio because the commercial anti-detect browsers (Multilogin,
 > GoLogin, AdsPower) are $50–100/mo, cloud-only, and closed. It's a self-hosted
 > profile manager: each profile gets a *coherent* fingerprint, its own proxy, and
 > a persistent session, launched from a web console or CLI.
@@ -71,9 +86,10 @@ The `*-alternative` topics are how people searching for a free replacement find 
 > MIT licensed. Everything stays on your machine; there's no cloud component.
 >
 > Honest about the space: anti-detect browsers are dual-use. It's meant for
-> legit multi-account management (agencies, QA, ad verification, privacy research),
-> and I say so in the README — not ban evasion or fraud.
+> QA, ad verification, web automation and privacy research, and the README says
+> so: not for ban evasion or fraud.
 >
+> Live demo: https://techqaiser.github.io/persona-studio/
 > Repo: https://github.com/TechQaiser/persona-studio
 > Feedback on the coherence approach especially welcome.
 
@@ -92,7 +108,7 @@ out over days, don't blast all at once, and reply to comments.
 
 **Title:**
 
-> Persona – a self-hosted, open-source alternative to Multilogin/GoLogin (anti-detect browser + profile manager)
+> Persona Studio – a self-hosted, open-source alternative to Multilogin/GoLogin (anti-detect browser + profile manager)
 
 **Body:**
 
@@ -106,7 +122,7 @@ out over days, don't blast all at once, and reply to comments.
 > every value consistent, then grades the real launched browser so you can see
 > whether it'd actually pass a cross-check.
 >
-> Screenshots + one-command start in the README: [link]
+> Live demo (sample data, nothing to install): https://techqaiser.github.io/persona-studio/
 >
 > Happy to answer setup questions.
 
@@ -126,7 +142,7 @@ Lead with the privacy/self-hosting angle, less with the multi-accounting angle
 
 ## 4. Awesome-lists (slow but steady long-tail stars)
 
-Open a PR adding Persona to:
+Open a PR adding Persona Studio to:
 
 - [awesome-selfhosted](https://github.com/awesome-selfhosted/awesome-selfhosted) —
   under a Browser/Privacy category. Read their strict entry rules (needs license,
@@ -136,7 +152,7 @@ Open a PR adding Persona to:
 
 Entry line to reuse:
 
-> - [Persona](https://github.com/TechQaiser/persona-studio) - Self-hosted
+> - [Persona Studio](https://github.com/TechQaiser/persona-studio) - Self-hosted
 >   anti-detect browser & profile manager with coherent fingerprints and per-profile
 >   proxies. `MIT` `Python/React`
 
@@ -174,7 +190,7 @@ Thread, one idea per post, screenshot or GIF on the first:
 > 1/ Most anti-detect browsers randomise every fingerprint value independently.
 > That's exactly what gets them flagged — anti-bot systems cross-check the values.
 >
-> 2/ So I built Persona: it picks a real *device archetype* first, then every
+> 2/ So I built Persona Studio: it picks a real *device archetype* first, then every
 > value (OS, GPU, screen, CPU, timezone, language) comes from that one device.
 > They all agree.
 >
@@ -186,7 +202,29 @@ Thread, one idea per post, screenshot or GIF on the first:
 >
 > 5/ Repo 👉 https://github.com/TechQaiser/persona-studio
 
-Tag/关注 accounts in the web-scraping & automation space; use hashtags sparingly.
+Tag accounts in the web-scraping & automation space; use hashtags sparingly.
+
+---
+
+## 8. Starter issues
+
+Label each `good first issue` and `help wanted`.
+
+1. **Add more locales.** `LOCALES` in `engine/persona/devices.py` has 8. Add one such
+   as `ja-JP`, `pt-BR`, `it-IT` or `nl-NL`: its timezone and accept-language list, the
+   matching entries in `COUNTRY_TO_LOCALE`, `COUNTRY_GEO` and `LOCALE_TO_COUNTRY`, the
+   same locale in `LOCALES` and `COUNTRY_LOCALE` in `dashboard/src/App.jsx`, and a test
+   that `generate(locale=...)` passes `validate()`.
+2. **Add an Android handset.** The handset list in `engine/persona/devices.py` has six
+   models. Add one you own, with its real values (model in the user agent, screen, pixel
+   ratio, GPU, cores, memory), and say where each came from.
+3. **`persona list --json`.** Other commands have `--json`; `list` doesn't. Add it and a test.
+4. **More flags in the proxy column.** `dashboard/src/Flag.jsx` draws ten countries. Add
+   yours as a small SVG.
+5. **Label the icon buttons for screen readers.** Most icon-only buttons in the
+   dashboard have a `title` but no `aria-label`.
+6. **Shell completion** for bash, zsh and fish (`persona completion bash`).
+7. **Linux and macOS start script**, the equivalent of `start.bat`.
 
 ---
 
@@ -195,7 +233,7 @@ Tag/关注 accounts in the web-scraping & automation space; use hashtags sparing
 - **Never buy or ask for upvotes/stars.** It gets you banned on HN, PH and Reddit
   and it's obvious in the graph.
 - **Keep the "legitimate use" framing** visible everywhere. This space gets
-  flagged fast; being upfront that it's for legit multi-account management (and
+  flagged fast; being upfront that it's for QA, automation and privacy work (and
   not fraud/ban-evasion) is both honest and what keeps posts from getting removed.
 - **Respond to everything** in the first few hours of any launch. Engagement, not
   the post itself, is what ranks.

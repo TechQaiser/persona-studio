@@ -1,6 +1,6 @@
-# Contributing to Persona
+# Contributing to Persona Studio
 
-Thanks for helping improve Persona! Contributions of every size are welcome —
+Thanks for helping improve Persona Studio! Contributions of every size are welcome —
 bug reports, new device archetypes, docs, and features.
 
 ## Repo layout
@@ -8,7 +8,9 @@ bug reports, new device archetypes, docs, and features.
 ```
 engine/       Python core (fingerprints, storage, launcher, CLI)
 dashboard/    React web console
-docs/         Architecture & guides
+docs/         Features, architecture and guides
+docker/       Container entry point
+packaging/    Desktop app and Python package builds
 start.bat     Windows one-click launcher
 ```
 
@@ -27,8 +29,20 @@ python -m pytest          # should be all green
 ```bash
 cd dashboard
 npm install
-npm run dev
+npm run dev               # http://localhost:5173
 ```
+
+The dashboard runs on sample data until it finds the engine. To launch real
+browsers from it, start the engine's API in a second terminal and reload:
+
+```bash
+cd engine
+pip install -e ".[studio]"
+playwright install chromium
+persona serve
+```
+
+On Windows, double-clicking `start.bat` does all of this.
 
 ## High-value contributions
 
@@ -37,8 +51,8 @@ npm run dev
   internally consistent (e.g. Apple GPUs only under `macos`) and still pass
   `validate()`. Add a test proving it.
 - **Locales** — extend the locale → timezone/language maps.
-- **Roadmap features** — cookie import/export, automation API, leak checker,
-  trust-score checker (see the roadmap in the main README).
+- **Roadmap features** — see the roadmap in the [README](README.md#roadmap). Open an
+  issue first, so two people don't build the same thing.
 - **Launch engines** (engine/persona/drivers.py) — add a backend with
   `@register("name", requires=...)`; it gets the profile, proxy and session dir
   for free.

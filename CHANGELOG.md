@@ -35,8 +35,32 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   back to its unique name.
 - API errors in the dashboard now show the server's reason instead of only
   the status code.
+- **`persona studio`** starts the API and the dashboard together and opens it in
+  your browser. The Python package now includes the built dashboard.
+- **Docker image and `docker-compose.yml`.** Launched browsers open on a virtual
+  screen you can watch at http://localhost:6080, behind a password. Both ports
+  are published to this computer only.
+- **Live demo** of the dashboard with sample data, on GitHub Pages.
+- **macOS (Apple silicon) and Linux apps**, built next to the Windows one.
+- Country flags in the proxy column.
+
+### Changed
+- The Python package is named `persona-studio` (it was `persona-engine`, which
+  was never published). The module and the command are still `persona`. From a
+  source checkout, run `pip uninstall persona-engine` before reinstalling.
+- Sample profiles and folders are neutral, and a new profile outside any folder
+  goes to *Unfiled*.
+- The README is shorter; details moved to `docs/features.md`.
+
+### Removed
+- The *Team* page, which was only a placeholder.
 
 ### Fixed
+- **First launch after a Playwright update failed** with "Executable doesn't
+  exist". Any downloaded Chromium counted as ready, but each Playwright release
+  launches one exact build. The check now looks for that build, separately for
+  Patchright, and downloads it when it's missing.
+- The dashboard's top bar no longer wraps onto a second line on a 1360px screen.
 - **Dashboard profiles were a new device on every launch** with the Playwright
   and Patchright engines. Profiles created in the dashboard had no stored seed,
   so each launch drew a random one, and the canvas/audio noise it drives
